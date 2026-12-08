@@ -49,6 +49,10 @@ export const MagasinsPage = lazyNamed(() => import('../features/magasins/Magasin
 export const UsersPage = lazyNamed(() => import('../features/users/UsersPage'), 'UsersPage');
 export const AuditLogsPage = lazyNamed(() => import('../features/audit/AuditLogsPage'), 'AuditLogsPage');
 export const SettingsPage = lazyNamed(() => import('../features/settings/SettingsPage'), 'SettingsPage');
+export const SurveillancePage = lazyNamed(
+  () => import('../features/surveillance/SurveillancePage'),
+  'SurveillancePage'
+);
 export const SubscriptionPage = lazyNamed(
   () => import('../features/subscription/SubscriptionPage'),
   'SubscriptionPage'
