@@ -1,9 +1,14 @@
 import argparse
+import json
+from pathlib import Path
 import sys
 from app.core.database import SessionLocal, Base, engine
 from app.core.security import get_password_hash
 from app.models import User
+from app.services.clip_analysis_service import analyze_clip_bytes
 from app.services.subscription_lifecycle import sync_subscriptions_lifecycle
+from app.services.video_storage_service import validate_mp4_bytes
+from app.services.vlm_providers import get_vlm_provider
 
 
 def create_superadmin(username: str, email: str, password: str, full_name: str) -> int:
@@ -57,6 +62,12 @@ def main() -> int:
 
     subparsers.add_parser("sync-subscriptions", help="Advance subscription trial/past_due lifecycle.")
 
+    clip_parser = subparsers.add_parser("analyze-clip", help="Analyze a local MP4 clip via VLM.")
+    clip_parser.add_argument("--file", required=True, help="Path to local .mp4 clip")
+    clip_parser.add_argument("--event-type", required=True, help="POS event type (e.g. sale_refund)")
+    clip_parser.add_argument("--context", default="{}", help="Optional JSON POS context")
+    clip_parser.add_argument("--provider", default=None, help="VLM provider (mock|gemini|claude)")
+
     args = parser.parse_args()
     if args.command == "create-superadmin":
         return create_superadmin(args.username, args.email, args.password, args.full_name)
@@ -68,6 +79,22 @@ def main() -> int:
             return 0
         finally:
             db.close()
+    if args.command == "analyze-clip":
+        mp4_path = Path(args.file)
+        if not mp4_path.is_file():
+            print(f"Error: file not found: {mp4_path}", file=sys.stderr)
+            return 1
+        raw_bytes = mp4_path.read_bytes()
+        validate_mp4_bytes(raw_bytes, "video/mp4")
+        ctx_data = json.loads(args.context)
+        result = analyze_clip_bytes(
+            raw_bytes, args.event_type, ctx_data, provider=get_vlm_provider(args.provider)
+        )
+        if result is None:
+            print("Error: VLM analysis failed or clip exceeded limit.", file=sys.stderr)
+            return 1
+        print(json.dumps({"summary": result.summary, "confidence": result.confidence, "category": result.category}, ensure_ascii=False))
+        return 0
     return 1
 
 

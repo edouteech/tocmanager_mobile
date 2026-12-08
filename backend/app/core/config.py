@@ -53,6 +53,12 @@ class Settings(BaseSettings):
     # Surveillance video clips
     SURVEILLANCE_CLIP_MAX_MB: int = int(os.getenv("SURVEILLANCE_CLIP_MAX_MB", "50"))
     SURVEILLANCE_CLIP_TOKEN_TTL_SECONDS: int = int(os.getenv("SURVEILLANCE_CLIP_TOKEN_TTL_SECONDS", "300"))
+    SURVEILLANCE_VLM_ENABLED: bool = os.getenv("SURVEILLANCE_VLM_ENABLED", "false").lower() in ("1", "true", "yes")
+    SURVEILLANCE_VLM_PROVIDER: str = os.getenv("SURVEILLANCE_VLM_PROVIDER", "gemini")
+    SURVEILLANCE_VLM_MODEL: str = os.getenv("SURVEILLANCE_VLM_MODEL", "gemini-2.0-flash")
+    SURVEILLANCE_VLM_API_KEY: Optional[str] = os.getenv("SURVEILLANCE_VLM_API_KEY")
+    SURVEILLANCE_VLM_MAX_MB: int = int(os.getenv("SURVEILLANCE_VLM_MAX_MB", "20"))
+    SURVEILLANCE_VLM_TIMEOUT_S: int = int(os.getenv("SURVEILLANCE_VLM_TIMEOUT_S", "45"))
 
     # Observability & Sentry
     SENTRY_DSN: Optional[str] = os.getenv("SENTRY_DSN")
