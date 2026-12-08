@@ -16,6 +16,7 @@ from app.services.tenant_context_service import (
     resolve_operational_magasin,
     resolve_read_magasin_id,
 )
+from app.services.video_correlation_service import correlate_decaissement_created
 
 router = APIRouter()
 
@@ -163,6 +164,7 @@ def create_decaissement(
         },
         created_at=now,
     ))
+    correlate_decaissement_created(db, dec)
     db.commit()
     db.refresh(dec)
     return dec

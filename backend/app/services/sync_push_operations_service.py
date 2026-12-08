@@ -13,6 +13,7 @@ from app.services.sync_push_helpers import (
     recompute_magasin_pamp,
 )
 from app.services.tenant_context_service import TenantContext, resolve_operational_magasin
+from app.services.video_correlation_service import correlate_decaissement_created
 
 
 def _apply_existing_appro_update(
@@ -135,13 +136,14 @@ def push_decaissements_approvisionnements_and_audits(
                     d_mag = resolve_operational_magasin(
                         db, ctx, body_magasin_id=d.magasin_id, allow_warehouse=True, allow_single_assigned_fallback=True
                     )
-                    db.add(Decaissement(
+                    new_dec = Decaissement(
                         sync_id=d.sync_id, boutique_id=boutique_id, magasin_id=d_mag.id,
                         title=d.title, amount=d.amount, category=d.category, beneficiary=d.beneficiary,
                         payment_method=d.payment_method, date=d.date, notes=d.notes,
                         user_id=d_uid, user_name=d_uname, created_at=d.date,
                         updated_at=d.updated_at or d.date, deleted_at=d.deleted_at,
-                    ))
+                    )
+                    db.add(new_dec)
                     if not db.query(AuditLog.id).filter(AuditLog.id == f"audit-{d.sync_id}").first():
                         db.add(AuditLog(
                             id=f"audit-{d.sync_id}", boutique_id=boutique_id, user_id=d_uid, user_name=d_uname,
@@ -149,6 +151,8 @@ def push_decaissements_approvisionnements_and_audits(
                             details={"title": d.title, "amount": d.amount, "category": d.category, "beneficiary": d.beneficiary},
                             created_at=d.date,
                         ))
+                    if not payload.is_initial_sync and d.deleted_at is None:
+                        correlate_decaissement_created(db, new_dec)
                 synced_uuids.append(d.sync_id)
         except Exception as exc:
             errors.append(f"Decaissement {d.sync_id}: {exc}")
