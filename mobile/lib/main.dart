@@ -11,6 +11,7 @@ import 'providers/decaissement_provider.dart';
 import 'providers/product_provider.dart';
 import 'providers/settings_provider.dart';
 import 'providers/supplier_provider.dart';
+import 'providers/surveillance_provider.dart';
 import 'providers/sync_provider.dart';
 import 'providers/tenant_provider.dart';
 import 'providers/vente_provider.dart';
@@ -50,6 +51,7 @@ class TocManagerApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => DecaissementProvider()..load()),
         ChangeNotifierProvider(create: (_) => ClientProvider()..loadClients()),
         ChangeNotifierProvider(create: (_) => SupplierProvider()..loadSuppliers()),
+        ChangeNotifierProvider(create: (_) => SurveillanceProvider()),
         ChangeNotifierProvider(create: (_) => SettingsProvider()..loadSettings()),
       ],
       child: MaterialApp(

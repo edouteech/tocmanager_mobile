@@ -58,6 +58,7 @@ class AppDrawer extends StatelessWidget {
     final isAdmin = auth.currentUser?.isAdmin ?? false;
     final canAccessBackoffice = auth.currentUser?.canAccessBackofficeModules ?? false;
     final canViewAudit = auth.currentUser?.canViewAudit ?? false;
+    final canViewSurveillance = auth.currentUser?.canViewSurveillance ?? false;
     final canSwitchMagasin =
         tenant.canConsolidate || tenant.magasins.length > 1 || tenant.boutiques.length > 1;
     final activeScopeLabel = tenant.isConsolidatedMode
@@ -102,6 +103,8 @@ class AppDrawer extends StatelessWidget {
                   AppDrawerNavItem(index: 6, icon: Icons.account_balance_wallet_outlined, activeIcon: Icons.account_balance_wallet, label: 'Décaissements', current: currentIndex, onTap: onNav),
                   AppDrawerNavItem(index: 9, icon: Icons.bar_chart_outlined, activeIcon: Icons.bar_chart, label: 'Rapports & Analytique', current: currentIndex, onTap: onNav),
                 ],
+                if (canViewSurveillance)
+                  AppDrawerNavItem(index: 13, icon: Icons.videocam_outlined, activeIcon: Icons.videocam, label: 'Vidéosurveillance', current: currentIndex, onTap: onNav),
                 if (isAdmin)
                   AppDrawerNavItem(index: 11, icon: Icons.manage_accounts_outlined, activeIcon: Icons.manage_accounts, label: 'Utilisateurs & Rôles', current: currentIndex, onTap: onNav),
                 if (canViewAudit)
