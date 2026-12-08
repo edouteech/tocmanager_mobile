@@ -1,11 +1,14 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { Search, ShoppingBag, Plus, FileSpreadsheet, DollarSign, TrendingUp, AlertCircle } from 'lucide-react';
 import { formatFCFA } from '../../lib/formatters';
+import { VideoEvent } from '../../types';
 import { IconInput } from '../../components/common/IconInput';
 import { PaginationControls } from '../../components/common/PaginationControls';
 import { SummaryChipsRow, SummaryChipItem } from '../../components/common/SummaryChipsRow';
 import { FilterPeriodChips, FilterChipItem, SortOption } from '../../components/common/FilterPeriodChips';
 import { ViewToggle } from '../../components/common/ViewToggle';
+import { LinkedVideoDrawer } from '../surveillance/LinkedVideoDrawer';
+import { useLinkedVideoEvents } from '../surveillance/useLinkedVideoEvents';
 import { CreateSaleModal } from './CreateSaleModal';
 import { RefundSaleModal } from './RefundSaleModal';
 import { SalesTable } from './SalesTable';
@@ -36,6 +39,10 @@ export const SalesPage: React.FC = () => {
     page, setPage, limit, setLimit, ventesPage, ventes, sortedVentes, filteredTotalAmount,
     salesSummary, isLoading, isFetching, handleShareWhatsApp, handleExportExcel, handleRefunded,
   } = useSalesDirectory();
+
+  const [activeVideoEvent, setActiveVideoEvent] = useState<VideoEvent | null>(null);
+  const venteSyncIds = useMemo(() => sortedVentes.map((v) => v.sync_id), [sortedVentes]);
+  const { ventesMap } = useLinkedVideoEvents({ venteSyncIds });
 
   const summaryChips: SummaryChipItem[] = [
     {
@@ -130,11 +137,25 @@ export const SalesPage: React.FC = () => {
       ) : viewMode === 'cards' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {sortedVentes.map((v) => (
-            <VenteCard key={v.sync_id} vente={v} onSelect={setSelectedVente} onPrint={setSelectedVente} onShareWhatsApp={handleShareWhatsApp} />
+            <VenteCard
+              key={v.sync_id}
+              vente={v}
+              onSelect={setSelectedVente}
+              onPrint={setSelectedVente}
+              onShareWhatsApp={handleShareWhatsApp}
+              linkedVideoEvent={ventesMap[v.sync_id]}
+              onOpenVideo={setActiveVideoEvent}
+            />
           ))}
         </div>
       ) : (
-        <SalesTable ventes={sortedVentes} onSelect={setSelectedVente} onShareWhatsApp={handleShareWhatsApp} />
+        <SalesTable
+          ventes={sortedVentes}
+          onSelect={setSelectedVente}
+          onShareWhatsApp={handleShareWhatsApp}
+          linkedVideoEvents={ventesMap}
+          onOpenVideo={setActiveVideoEvent}
+        />
       )}
 
       <PaginationControls
@@ -157,11 +178,19 @@ export const SalesPage: React.FC = () => {
         onShareWhatsApp={handleShareWhatsApp}
         onRequestRefund={setRefundTarget}
         onPrint={() => window.print()}
+        linkedVideoEvent={selectedVente ? ventesMap[selectedVente.sync_id] : undefined}
+        onOpenVideo={setActiveVideoEvent}
       />
 
       <CreateSaleModal isOpen={isCreateModalOpen} onClose={() => setIsCreateModalOpen(false)} />
 
       <RefundSaleModal vente={refundTarget} onClose={() => setRefundTarget(null)} onRefunded={handleRefunded} />
+
+      <LinkedVideoDrawer
+        event={activeVideoEvent}
+        onClose={() => setActiveVideoEvent(null)}
+        onEventUpdated={setActiveVideoEvent}
+      />
     </div>
   );
 };

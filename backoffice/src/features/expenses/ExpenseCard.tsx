@@ -5,8 +5,9 @@ import {
   UserCheck,
   Tag,
   Trash2,
+  Video,
 } from 'lucide-react';
-import { Decaissement } from '../../types';
+import { Decaissement, VideoEvent } from '../../types';
 import { formatFCFA, formatDateTime } from '../../lib/formatters';
 
 interface ExpenseCardProps {
@@ -14,6 +15,8 @@ interface ExpenseCardProps {
   canDelete?: boolean;
   onDelete: (expense: Decaissement) => void;
   badgeClass?: string;
+  linkedVideoEvent?: VideoEvent;
+  onOpenVideo?: (event: VideoEvent) => void;
 }
 
 export const ExpenseCard: React.FC<ExpenseCardProps> = ({
@@ -21,6 +24,8 @@ export const ExpenseCard: React.FC<ExpenseCardProps> = ({
   canDelete = true,
   onDelete,
   badgeClass = 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-dark-700 dark:text-slate-300 dark:border-dark-600',
+  linkedVideoEvent,
+  onOpenVideo,
 }) => {
   return (
     <div className="card-toc p-4 hover:border-brand-300 dark:hover:border-brand-500/50 hover:shadow-md transition-all flex flex-col justify-between group">
@@ -72,16 +77,30 @@ export const ExpenseCard: React.FC<ExpenseCardProps> = ({
           <span>{expense.payment_method || 'Espèces'}</span>
         </span>
 
-        {canDelete && (
-          <button
-            type="button"
-            onClick={() => onDelete(expense)}
-            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-xl transition"
-            title="Annuler le décaissement"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
-        )}
+        <div className="flex items-center gap-1">
+          {linkedVideoEvent && onOpenVideo && (
+            <button
+              type="button"
+              onClick={() => onOpenVideo(linkedVideoEvent)}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-xl text-[11px] font-bold text-[#29ABE2] hover:bg-[#E8F5FD] dark:hover:bg-dark-700 transition"
+              title="Voir la vidéo"
+              aria-label="Voir la vidéo"
+            >
+              <Video className="w-3.5 h-3.5" />
+              <span>Voir la vidéo</span>
+            </button>
+          )}
+          {canDelete && (
+            <button
+              type="button"
+              onClick={() => onDelete(expense)}
+              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-xl transition"
+              title="Annuler le décaissement"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
