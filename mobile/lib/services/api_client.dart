@@ -145,6 +145,21 @@ class ApiClient {
     );
   }
 
+  /// Exécute une requête PATCH authentifiée avec interception 401 et retry
+  Future<http.Response> patch(Uri url, {Map<String, String>? headers, Object? body, Duration timeout = const Duration(seconds: 20)}) {
+    return _sendWithRetry(() => _buildHeaders(headers), (h) => _httpClient.patch(url, headers: h, body: body).timeout(timeout));
+  }
+
+  /// Extrait l'origine HTTP (scheme://host[:port]) depuis une URL d'API complète.
+  static String resolveApiOrigin(String serverUrl) {
+    final trimmed = serverUrl.trim();
+    final parsed = Uri.tryParse(trimmed);
+    if (parsed != null && (parsed.scheme == 'http' || parsed.scheme == 'https') && parsed.host.isNotEmpty) {
+      return parsed.origin;
+    }
+    return trimmed.replaceFirst(RegExp(r'/api/v\d+/?$'), '');
+  }
+
   /// Exécute une requête DELETE authentifiée avec interception 401 et retry
   Future<http.Response> delete(
     Uri url, {

@@ -25,6 +25,7 @@ import 'products_screen.dart';
 import 'reports_screen.dart';
 import 'settings_screen.dart';
 import 'suppliers_screen.dart';
+import 'surveillance_screen.dart';
 import 'users_screen.dart';
 import 'vente_screen.dart';
 
@@ -104,6 +105,8 @@ class _MainShellState extends State<MainShell> {
         return const UsersScreen();
       case 12:
         return const AuditLogsScreen();
+      case 13:
+        return const SurveillanceScreen();
       default:
         return null;
     }
@@ -114,10 +117,12 @@ class _MainShellState extends State<MainShell> {
     final canBackoffice = user?.canAccessBackofficeModules ?? false;
     final isAdmin = user?.isAdmin ?? false;
     final canAudit = user?.canViewAudit ?? false;
+    final canSurveillance = user?.canViewSurveillance ?? false;
 
     if ((index == 4 || index == 6 || index == 7 || index == 9) && !canBackoffice) return;
     if (index == 11 && !isAdmin) return;
     if (index == 12 && !canAudit) return;
+    if (index == 13 && !canSurveillance) return;
 
     final modalScreen = _screenForModalIndex(index);
     if (modalScreen != null) {

@@ -28,6 +28,11 @@ class AppUser {
   bool get isCashier => role.toLowerCase() == 'cashier';
   bool get canAccessBackofficeModules => !isCashier && !isSuperAdmin;
   bool get canViewAudit => isAdmin || isManager;
+  bool get canViewSurveillance =>
+      !isSuperAdmin &&
+      (isAdmin || isManager || hasPermission('surveillance.view') || hasPermission('surveillance.alerts'));
+  bool get canViewSurveillanceLive =>
+      !isSuperAdmin && (isAdmin || hasPermission('surveillance.live'));
 
   bool hasPermission(String perm) {
     if (isAdmin || isOwner || permissions.contains('*')) return true;
