@@ -1,5 +1,5 @@
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Header, HTTPException, Query, Request, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, File, Header, HTTPException, Query, Request, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.api import deps
@@ -8,11 +8,14 @@ from app.core.database import get_db
 from app.models import EdgeNode, VideoEvent
 from app.schemas.surveillance import (
     ClipPlaybackTokenOut,
+    ClipPurgeOut,
+    ClipPurgeRequest,
     ClipRequestOut,
     VideoEventOut,
     VideoEventReviewRequest,
 )
 from app.services.clip_analysis_service import analyze_video_event_clip
+from app.services.clip_retention_service import purge_expired_clips_for_tenant
 from app.services.surveillance_clip_service import (
     apply_rls_boutique,
     authenticate_edge_node,
@@ -27,6 +30,7 @@ from app.services.video_storage_service import build_clip_range_response
 
 router = APIRouter()
 SURVEILLANCE_MANAGERS = ["owner", "store_admin", "manager"]
+SURVEILLANCE_ADMINS = ["owner", "store_admin"]
 
 
 def get_edge_node(
@@ -59,6 +63,20 @@ async def post_edge_clip_upload(
     if settings.SURVEILLANCE_VLM_ENABLED:
         background_tasks.add_task(analyze_video_event_clip, ev.id, ev.boutique_id)
     return {"video_event_id": ev.id, "clip_status": ev.clip_status, "clip_storage_key": ev.clip_storage_key}
+
+
+@router.post("/events/purge-expired", response_model=ClipPurgeOut)
+def post_purge_expired_clips(
+    payload: ClipPurgeRequest = Body(default_factory=ClipPurgeRequest),
+    ctx=Depends(deps.require_tenant_role(SURVEILLANCE_ADMINS)),
+    db: Session = Depends(get_db),
+):
+    return purge_expired_clips_for_tenant(
+        db,
+        ctx,
+        retention_days=payload.retention_days,
+        dry_run=payload.dry_run,
+    )
 
 
 @router.post("/events/{event_id}/clip/upload", response_model=VideoEventOut)

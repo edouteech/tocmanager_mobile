@@ -2,6 +2,7 @@ from pathlib import Path
 from typing import Optional, Tuple
 import uuid
 
+from botocore.exceptions import ClientError
 from fastapi import HTTPException, Response, status
 
 from app.core.config import settings
@@ -190,3 +191,29 @@ def build_clip_range_response(storage_key: str, range_header: Optional[str]) -> 
             "Cache-Control": "private, max-age=300",
         },
     )
+
+
+def delete_video_clip(storage_key: str) -> bool:
+    """Delete an MP4 clip from R2/S3 or local upload storage idempotently."""
+    if not storage_key:
+        return False
+
+    if is_r2_configured():
+        client = _create_s3_client()
+        try:
+            client.delete_object(Bucket=settings.S3_BUCKET, Key=storage_key)
+            return True
+        except ClientError as exc:
+            code = str(exc.response.get("Error", {}).get("Code") or "")
+            if code in ("NoSuchKey", "404", "NotFound"):
+                return False
+            raise
+
+    root = Path(settings.LOCAL_UPLOAD_DIR).resolve()
+    candidate = (root / storage_key).resolve()
+    if root not in candidate.parents:
+        raise ValueError("Chemin de clip invalide.")
+    if not candidate.is_file():
+        return False
+    candidate.unlink()
+    return True
