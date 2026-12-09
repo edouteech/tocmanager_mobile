@@ -1,8 +1,9 @@
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, Request, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Header, HTTPException, Query, Request, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.api import deps
+from app.core.config import settings
 from app.core.database import get_db
 from app.models import EdgeNode, VideoEvent
 from app.schemas.surveillance import (
@@ -11,6 +12,7 @@ from app.schemas.surveillance import (
     VideoEventOut,
     VideoEventReviewRequest,
 )
+from app.services.clip_analysis_service import analyze_video_event_clip
 from app.services.surveillance_clip_service import (
     apply_rls_boutique,
     authenticate_edge_node,
@@ -47,24 +49,30 @@ def get_edge_clip_requests(
 @router.post("/edge/clip-requests/{request_id}/upload", response_model=Dict[str, Any])
 async def post_edge_clip_upload(
     request_id: str,
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     node: EdgeNode = Depends(_get_edge_node),
     db: Session = Depends(get_db),
 ):
     raw_bytes = await file.read()
     ev = complete_edge_clip_upload(db, node, request_id, raw_bytes, file.content_type or "video/mp4")
+    if settings.SURVEILLANCE_VLM_ENABLED:
+        background_tasks.add_task(analyze_video_event_clip, ev.id, ev.boutique_id)
     return {"video_event_id": ev.id, "clip_status": ev.clip_status, "clip_storage_key": ev.clip_storage_key}
 
 
 @router.post("/events/{event_id}/clip/upload", response_model=VideoEventOut)
 async def post_admin_test_clip_upload(
     event_id: str,
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     ctx=Depends(deps.require_tenant_role(SURVEILLANCE_MANAGERS)),
     db: Session = Depends(get_db),
 ):
     raw_bytes = await file.read()
-    _, serialized = upload_test_clip_for_event(db, ctx, event_id, raw_bytes, file.content_type or "video/mp4")
+    ev, serialized = upload_test_clip_for_event(db, ctx, event_id, raw_bytes, file.content_type or "video/mp4")
+    if settings.SURVEILLANCE_VLM_ENABLED:
+        background_tasks.add_task(analyze_video_event_clip, ev.id, ev.boutique_id)
     return serialized
 
 
