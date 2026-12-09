@@ -22,6 +22,10 @@ TENANT_RLS_TABLES = (
     "supplier_payments",
     "saas_payment_transactions",
     "saas_invoices",
+    "edge_nodes",
+    "cameras",
+    "video_events",
+    "clip_requests",
 )
 
 

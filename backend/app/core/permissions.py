@@ -16,6 +16,8 @@ ROLE_PERMISSIONS: Dict[str, List[str]] = {
         "clients.*",
         "suppliers.*",
         "reports.view",
+        "surveillance.alerts",
+        "surveillance.cameras",
     ],
     "cashier": [
         "sales.create",
@@ -48,3 +50,16 @@ def get_permissions_for_role(
     if normalized in ROLE_PERMISSIONS:
         return list(ROLE_PERMISSIONS[normalized])
     return list(custom_permissions or [])
+
+
+def has_surveillance_live_access(
+    role: Optional[str], custom_permissions: Optional[List[str]] = None
+) -> bool:
+    """Return True when the boutique role or custom grants allow live camera viewing."""
+    normalized = normalize_tenant_role(role)
+    if normalized in ("owner", "store_admin"):
+        return True
+    effective = get_permissions_for_role(role, custom_permissions)
+    if "*" in effective or "surveillance.live" in effective:
+        return True
+    return bool(custom_permissions and "surveillance.live" in custom_permissions)
