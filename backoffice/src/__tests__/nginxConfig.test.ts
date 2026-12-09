@@ -27,4 +27,14 @@ describe('Nginx reverse proxy configuration', () => {
     expect(nginxConf).toContain('location ~ ^/(landing|tarifs|contact|cgu|confidentialite)(/|$)');
     expect(nginxConf).toContain('return 404;');
   });
+
+  it('allows HTTPS and blob video media sources across all CSP headers', () => {
+    const nginxConf = fs.readFileSync(path.join(BACKOFFICE_ROOT, 'nginx.conf'), 'utf-8');
+    const cspHeaders = nginxConf.match(/add_header Content-Security-Policy "[^"]+" always;/g) ?? [];
+
+    expect(cspHeaders.length).toBe(9);
+    for (const header of cspHeaders) {
+      expect(header).toContain("media-src 'self' https: blob:;");
+    }
+  });
 });
