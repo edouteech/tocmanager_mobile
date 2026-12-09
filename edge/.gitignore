@@ -1,0 +1,7 @@
+.env
+sample_videos/*.mp4
+sample_videos/*.tmp
+frigate/storage/
+frigate/config/*.db*
+__pycache__/
+.pytest_cache/
