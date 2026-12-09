@@ -443,5 +443,27 @@ void main() {
       expect(find.text('Mode Portrait'), findsOneWidget);
       expect(find.text('LANDSCAPE:true'), findsOneWidget);
     });
+
+    test('VideoEventModel exposes localized label for failed clip status', () {
+      final failedEvent = VideoEventModel.fromMap({
+        'id': 'evt-failed',
+        'boutique_id': 'btq-1',
+        'magasin_id': 'mag-1',
+        'source': 'edge',
+        'event_type': 'suspicious_gesture',
+        'severity': 'medium',
+        'started_at': '2026-12-09T09:42:00Z',
+        'ended_at': '2026-12-09T09:42:01Z',
+        'clip_status': 'failed',
+        'review_status': 'pending',
+        'created_at': '2026-12-09T09:42:02Z',
+      });
+
+      expect(failedEvent.isClipReady, isFalse);
+      expect(
+        failedEvent.clipStatusLabel,
+        'Échec de récupération du clip vidéo par le boîtier local.',
+      );
+    });
   });
 }

@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 import json
 import logging
+import time
 from typing import Any, Callable, Dict, Optional, Tuple
 
 logger = logging.getLogger(__name__)
@@ -83,13 +84,41 @@ class FrigateMqttListener:
         on_event: Callable[[Dict[str, Any]], None],
         allowed_labels: Tuple[str, ...] = ("person",),
         min_score: float = 0.6,
+        cooldown_seconds: float = 0.0,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.host = host
         self.port = port
         self.on_event = on_event
         self.allowed_labels = allowed_labels
         self.min_score = min_score
+        self.cooldown_seconds = max(0.0, float(cooldown_seconds))
+        self._clock = clock
+        self._last_forwarded_at: Dict[str, float] = {}
         self._client = None
+
+    def handle_raw_payload(self, raw_payload: str | bytes) -> bool:
+        """Translate a Frigate MQTT payload, apply per-camera cooldown, and forward it."""
+        translated = translate_frigate_mqtt_event(
+            raw_payload, allowed_labels=self.allowed_labels, min_score=self.min_score
+        )
+        if not translated:
+            return False
+
+        stream_key = translated["stream_key"]
+        now = self._clock()
+        if self.cooldown_seconds > 0:
+            last = self._last_forwarded_at.get(stream_key)
+            if last is not None and (now - last) < self.cooldown_seconds:
+                return False
+
+        self._last_forwarded_at[stream_key] = now
+        try:
+            self.on_event(translated)
+            return True
+        except Exception as exc:
+            logger.warning("Failed to forward Frigate MQTT event: %s", exc)
+            return False
 
     def start(self) -> None:
         import paho.mqtt.client as mqtt
@@ -100,14 +129,7 @@ class FrigateMqttListener:
             cli.subscribe("frigate/events")
 
         def handle_message(_cli, _userdata, msg):
-            translated = translate_frigate_mqtt_event(
-                msg.payload, allowed_labels=self.allowed_labels, min_score=self.min_score
-            )
-            if translated:
-                try:
-                    self.on_event(translated)
-                except Exception as exc:
-                    logger.warning("Failed to forward Frigate MQTT event: %s", exc)
+            self.handle_raw_payload(msg.payload)
 
         client.on_connect = handle_connect
         client.on_message = handle_message

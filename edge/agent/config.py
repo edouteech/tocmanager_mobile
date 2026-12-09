@@ -18,6 +18,8 @@ class EdgeAgentConfig:
     min_detection_score: float = 0.6
     allowed_labels: Tuple[str, ...] = ("person",)
     firmware_version: str = "toc-edge-1.0.0"
+    clip_max_retries: int = 3
+    event_cooldown_seconds: float = 30.0
 
     @classmethod
     def from_env(cls) -> "EdgeAgentConfig":
@@ -36,4 +38,6 @@ class EdgeAgentConfig:
             min_detection_score=float(os.getenv("EDGE_MIN_DETECTION_SCORE", "0.6")),
             allowed_labels=labels,
             firmware_version=os.getenv("EDGE_FIRMWARE_VERSION", "toc-edge-1.0.0"),
+            clip_max_retries=max(1, int(os.getenv("EDGE_CLIP_MAX_RETRIES", "3"))),
+            event_cooldown_seconds=max(0.0, float(os.getenv("EDGE_EVENT_COOLDOWN_SECONDS", "30"))),
         )

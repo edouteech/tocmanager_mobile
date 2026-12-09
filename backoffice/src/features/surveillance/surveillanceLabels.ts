@@ -33,7 +33,16 @@ export const CLIP_STATUS_LABELS: Record<ClipStatus, string> = {
   uploading: 'Envoi du clip vidéo en cours...',
   ready: 'Clip vidéo prêt à la lecture.',
   expired: 'Clip vidéo expiré.',
+  failed: 'Échec de récupération du clip vidéo par le boîtier local.',
 };
+
+export function formatClipStatusShort(clipStatus: ClipStatus): string {
+  if (clipStatus === 'ready') return 'Clip prêt';
+  if (clipStatus === 'failed') return 'Clip indisponible';
+  if (clipStatus === 'expired') return 'Clip expiré';
+  if (clipStatus === 'uploading') return 'Envoi du clip...';
+  return 'Clip en attente';
+}
 
 export function formatEventType(eventType: string): string {
   return EVENT_TYPE_LABELS[eventType] || eventType;

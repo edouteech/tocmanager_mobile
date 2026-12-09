@@ -1,6 +1,6 @@
 export type CameraLocation = 'caisse' | 'entree' | 'reserve' | 'rayon';
 export type VideoEventReviewStatus = 'pending' | 'confirmed' | 'false_positive';
-export type ClipStatus = 'local_only' | 'requested' | 'uploading' | 'ready' | 'expired';
+export type ClipStatus = 'local_only' | 'requested' | 'uploading' | 'ready' | 'expired' | 'failed';
 
 export interface EdgeNode {
   id: string;

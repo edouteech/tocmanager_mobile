@@ -139,7 +139,11 @@ def test_edge_agent_worker_processes_uploads_and_failures(tmp_path):
                 raise RuntimeError("Source indisponible")
             return Path(good_clip).read_bytes()
 
-    cfg = EdgeAgentConfig(api_url="http://api.local/api/v1", edge_token="tm_edge_btq_123")
+    cfg = EdgeAgentConfig(
+        api_url="http://api.local/api/v1",
+        edge_token="tm_edge_btq_123",
+        clip_max_retries=1,
+    )
     api_cli = TocManagerEdgeClient(
         cfg.api_url,
         cfg.edge_token,
@@ -151,3 +155,104 @@ def test_edge_agent_worker_processes_uploads_and_failures(tmp_path):
     assert worker.process_pending_clips_once() == 1
     assert ("POST", "/api/v1/surveillance/edge/clip-requests/req-ok/upload") in calls
     assert ("POST", "/api/v1/surveillance/edge/clip-requests/req-fail/fail") in calls
+
+
+def test_edge_agent_worker_retries_before_reporting_fail(tmp_path):
+    good_clip = tmp_path / "cam_retry.mp4"
+    good_clip.write_bytes(_valid_mp4(128))
+    calls = []
+    attempt_map = {"req-recover": 0}
+
+    def api_handler(request: httpx.Request) -> httpx.Response:
+        calls.append((request.method, request.url.path))
+        if request.url.path.endswith("/edge/clip-requests"):
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "id": "req-recover",
+                        "stream_key": "cam_recover",
+                        "window_start": "2026-12-08T10:00:00Z",
+                        "window_end": "2026-12-08T10:00:20Z",
+                    },
+                    {
+                        "id": "req-dead",
+                        "stream_key": "cam_dead",
+                        "window_start": "2026-12-08T10:00:00Z",
+                        "window_end": "2026-12-08T10:00:20Z",
+                    },
+                ],
+            )
+        if request.url.path.endswith("/upload"):
+            return httpx.Response(200, json={"clip_status": "ready"})
+        if request.url.path.endswith("/fail"):
+            return httpx.Response(200, json={"status": "failed"})
+        return httpx.Response(404)
+
+    class FlakyExtractor(ClipExtractor):
+        def extract_clip(self, stream_key: str, window_start: str, window_end: str) -> bytes:
+            if stream_key == "cam_recover":
+                attempt_map["req-recover"] += 1
+                if attempt_map["req-recover"] == 1:
+                    raise RuntimeError("Transient RTSP glitch")
+                return Path(good_clip).read_bytes()
+            raise RuntimeError("Camera offline")
+
+    cfg = EdgeAgentConfig(
+        api_url="http://api.local/api/v1",
+        edge_token="tm_edge_btq_123",
+        clip_max_retries=2,
+    )
+    api_cli = TocManagerEdgeClient(
+        cfg.api_url,
+        cfg.edge_token,
+        client=httpx.Client(transport=httpx.MockTransport(api_handler)),
+    )
+    worker = EdgeAgentWorker(cfg, api_client=api_cli, clip_extractor=FlakyExtractor())
+
+    # First pass: both fail once -> neither reports /fail yet
+    assert worker.process_pending_clips_once() == 0
+    assert ("POST", "/api/v1/surveillance/edge/clip-requests/req-dead/fail") not in calls
+
+    # Second pass: req-recover succeeds and uploads; req-dead hits max_retries=2 and reports /fail
+    assert worker.process_pending_clips_once() == 1
+    assert ("POST", "/api/v1/surveillance/edge/clip-requests/req-recover/upload") in calls
+    assert ("POST", "/api/v1/surveillance/edge/clip-requests/req-recover/fail") not in calls
+    assert ("POST", "/api/v1/surveillance/edge/clip-requests/req-dead/fail") in calls
+
+
+def test_frigate_listener_applies_per_camera_cooldown():
+    from edge.agent.frigate_bridge import FrigateMqttListener
+
+    now = [100.0]
+    forwarded = []
+
+    listener = FrigateMqttListener(
+        host="mosquitto",
+        port=1883,
+        on_event=forwarded.append,
+        cooldown_seconds=30.0,
+        clock=lambda: now[0],
+    )
+
+    def make_payload(cam: str, evt_id: str) -> str:
+        return json.dumps({
+            "type": "new",
+            "after": {
+                "id": evt_id,
+                "camera": cam,
+                "label": "person",
+                "top_score": 0.85,
+                "start_time": 1733700000,
+                "end_time": 1733700005,
+                "entered_zones": [],
+            },
+        })
+
+    assert listener.handle_raw_payload(make_payload("cam1", "e1")) is True
+    now[0] = 110.0
+    assert listener.handle_raw_payload(make_payload("cam1", "e2")) is False
+    assert listener.handle_raw_payload(make_payload("cam2", "e3")) is True
+    now[0] = 130.0
+    assert listener.handle_raw_payload(make_payload("cam1", "e4")) is True
+    assert [ev["external_event_id"] for ev in forwarded] == ["e1", "e3", "e4"]

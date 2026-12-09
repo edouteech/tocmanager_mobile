@@ -7,6 +7,7 @@ import { formatDateTime } from '../../lib/formatters';
 import { Camera, VideoEvent } from '../../types';
 import {
   EVENT_TYPE_LABELS,
+  formatClipStatusShort,
   formatConfidencePercent,
   formatEventType,
   REVIEW_STATUS_META,
@@ -177,7 +178,7 @@ export const AlertsCenterTab: React.FC<AlertsCenterTabProps> = ({ cameras }) => 
                       </td>
                       <td className={tableClasses.td}>
                         <div className="text-xs text-[#1C2B3A] dark:text-slate-200 max-w-[220px] truncate">
-                          {ev.ai_summary || (ev.clip_status === 'ready' ? 'Clip prêt' : 'Clip en attente')}
+                          {ev.ai_summary || formatClipStatusShort(ev.clip_status)}
                         </div>
                         {conf && (
                           <div className="text-[10px] font-mono text-[#5A7184] dark:text-slate-400">
@@ -194,7 +195,7 @@ export const AlertsCenterTab: React.FC<AlertsCenterTabProps> = ({ cameras }) => 
                           onClick={() => setSelectedEvent(ev)}
                           className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold text-[#29ABE2] hover:bg-[#E8F5FD] dark:hover:bg-dark-700 transition"
                         >
-                          {ev.clip_status === 'expired' ? (
+                          {ev.clip_status === 'expired' || ev.clip_status === 'failed' ? (
                             <XCircle className="w-3.5 h-3.5 text-slate-400" />
                           ) : (
                             <Video className="w-3.5 h-3.5" />

@@ -179,8 +179,28 @@ def fail_edge_clip_request(
             detail="Ce boîtier n'appartient pas au magasin de cette demande de clip.",
         )
 
+    clean_err = error_message.strip()[:1000]
     req.status = "failed"
-    req.error_message = error_message.strip()[:1000]
+    req.error_message = clean_err
+
+    ev = (
+        db.query(VideoEvent)
+        .filter(VideoEvent.id == req.video_event_id, VideoEvent.boutique_id == node.boutique_id)
+        .first()
+    )
+    if ev and ev.clip_status != "ready":
+        ev.clip_status = "failed"
+        meta = dict(ev.metadata_json or {})
+        meta["clip_error"] = clean_err
+        ev.metadata_json = meta
+
     db.commit()
     db.refresh(req)
-    return {"clip_request_id": req.id, "status": req.status, "error_message": req.error_message}
+    if ev:
+        db.refresh(ev)
+    return {
+        "clip_request_id": req.id,
+        "status": req.status,
+        "error_message": req.error_message,
+        "video_event_clip_status": ev.clip_status if ev else None,
+    }

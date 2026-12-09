@@ -1,6 +1,6 @@
 import logging
 import time
-from typing import Optional
+from typing import Dict, Optional
 
 from edge.agent.api_client import TocManagerEdgeClient
 from edge.agent.clip_extractor import ClipExtractor
@@ -29,6 +29,7 @@ class EdgeAgentWorker:
             rtsp_base_url=config.rtsp_base_url,
             sample_videos_dir=config.sample_videos_dir,
         )
+        self._clip_failure_counts: Dict[str, int] = {}
 
     def run_heartbeat_once(self) -> int:
         cameras = self.api_client.list_cameras()
@@ -46,6 +47,7 @@ class EdgeAgentWorker:
     def process_pending_clips_once(self) -> int:
         requests = self.api_client.list_clip_requests()
         processed = 0
+        max_retries = max(1, int(self.config.clip_max_retries))
         for req in requests:
             req_id = req["id"]
             stream_key = req.get("stream_key") or ""
@@ -56,9 +58,21 @@ class EdgeAgentWorker:
                     window_end=req["window_end"],
                 )
                 self.api_client.upload_clip(req_id, mp4_bytes, filename=f"{stream_key or req_id}.mp4")
+                self._clip_failure_counts.pop(req_id, None)
                 processed += 1
             except Exception as exc:
-                logger.warning("Clip extraction/upload failed for request=%s: %s", req_id, exc)
+                attempts = self._clip_failure_counts.get(req_id, 0) + 1
+                logger.warning(
+                    "Clip extraction/upload failed (%d/%d) for request=%s: %s",
+                    attempts,
+                    max_retries,
+                    req_id,
+                    exc,
+                )
+                if attempts < max_retries:
+                    self._clip_failure_counts[req_id] = attempts
+                    continue
+                self._clip_failure_counts.pop(req_id, None)
                 try:
                     self.api_client.report_clip_failure(req_id, str(exc))
                 except Exception as report_exc:
@@ -72,6 +86,7 @@ class EdgeAgentWorker:
             on_event=self.api_client.ingest_event,
             allowed_labels=self.config.allowed_labels,
             min_score=self.config.min_detection_score,
+            cooldown_seconds=self.config.event_cooldown_seconds,
         )
         mqtt_listener.start()
         last_heartbeat = 0.0
