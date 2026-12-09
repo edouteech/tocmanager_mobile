@@ -20,6 +20,15 @@ def test_edge_yaml_files_are_valid():
     assert frigate_data["mqtt"]["host"] == "mosquitto"
     assert {"akp_caisse_1", "akp_rayon_1"} <= set(frigate_data["cameras"].keys())
 
+    cam_caisse = frigate_data["cameras"]["akp_caisse_1"]
+    assert cam_caisse["zones"]["zone_caisse"]["inertia"] >= 2
+    assert cam_caisse["review"]["alerts"]["required_zones"] == ["zone_caisse"]
+    assert cam_caisse["review"]["detections"]["required_zones"] == ["zone_caisse"]
+
+    cam_rayon = frigate_data["cameras"]["akp_rayon_1"]
+    assert cam_rayon["zones"]["zone_rayon"]["inertia"] >= 2
+    assert cam_rayon["review"]["alerts"]["required_zones"] == ["zone_rayon"]
+
 
 def test_gitignore_and_download_script_ready():
     gitignore_text = (EDGE_DIR / ".gitignore").read_text(encoding="utf-8")

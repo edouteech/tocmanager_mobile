@@ -39,6 +39,16 @@ cameras:
     zones:
       zone_caisse:
         coordinates: 0.1,0.2,0.9,0.2,0.9,0.95,0.1,0.95
+        inertia: 4
+        objects:
+          - person
+    review:
+      alerts:
+        required_zones:
+          - zone_caisse
+      detections:
+        required_zones:
+          - zone_caisse
 
   akp_rayon_1:
     enabled: true
@@ -55,3 +65,13 @@ cameras:
     zones:
       zone_rayon:
         coordinates: 0.05,0.15,0.95,0.15,0.95,0.95,0.05,0.95
+        inertia: 4
+        objects:
+          - person
+    review:
+      alerts:
+        required_zones:
+          - zone_rayon
+      detections:
+        required_zones:
+          - zone_rayon
