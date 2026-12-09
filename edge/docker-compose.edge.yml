@@ -1,0 +1,70 @@
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    container_name: tocmanager_edge_mosquitto
+    restart: unless-stopped
+    ports:
+      - "${MQTT_PORT:-1883}:1883"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+
+  mediamtx:
+    image: bluenviron/mediamtx:1.11.3
+    container_name: tocmanager_edge_mediamtx
+    restart: unless-stopped
+    ports:
+      - "${MEDIAMTX_RTSP_PORT:-8554}:8554"
+      - "${MEDIAMTX_HLS_PORT:-8888}:8888"
+      - "${MEDIAMTX_WEBRTC_PORT:-8889}:8889"
+      - "${MEDIAMTX_WEBRTC_PORT:-8889}:8889/udp"
+      - "${MEDIAMTX_API_PORT:-9997}:9997"
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+
+  ffmpeg-cam-caisse:
+    image: jrottenberg/ffmpeg:6.1-alpine
+    container_name: tocmanager_edge_cam_caisse
+    restart: unless-stopped
+    depends_on:
+      - mediamtx
+    volumes:
+      - ./sample_videos:/sample_videos:ro
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        until ffmpeg -hide_banner -loglevel warning -re -stream_loop -1 -i "/sample_videos/$${CAM1_VIDEO_FILE:-people-detection.mp4}" -c copy -f rtsp -rtsp_transport tcp "rtsp://mediamtx:8554/$${CAM1_STREAM_KEY:-akp_caisse_1}"; do
+          sleep 3
+        done
+
+  ffmpeg-cam-rayon:
+    image: jrottenberg/ffmpeg:6.1-alpine
+    container_name: tocmanager_edge_cam_rayon
+    restart: unless-stopped
+    depends_on:
+      - mediamtx
+    volumes:
+      - ./sample_videos:/sample_videos:ro
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        until ffmpeg -hide_banner -loglevel warning -re -stream_loop -1 -i "/sample_videos/$${CAM2_VIDEO_FILE:-store-aisle-detection.mp4}" -c copy -f rtsp -rtsp_transport tcp "rtsp://mediamtx:8554/$${CAM2_STREAM_KEY:-akp_rayon_1}"; do
+          sleep 3
+        done
+
+  frigate:
+    image: ghcr.io/blakeblackshear/frigate:stable
+    container_name: tocmanager_edge_frigate
+    restart: unless-stopped
+    shm_size: 256mb
+    depends_on:
+      - mosquitto
+      - mediamtx
+    ports:
+      - "${FRIGATE_PORT:-5000}:5000"
+    volumes:
+      - ./frigate/config.yml:/config/config.yml:ro
+      - ./frigate/storage:/media/frigate
+    environment:
+      - FRIGATE_RTSP_PASSWORD=tocmanager
