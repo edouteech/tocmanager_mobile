@@ -1,0 +1,153 @@
+import json
+from pathlib import Path
+
+import httpx
+import pytest
+
+from edge.agent.api_client import TocManagerEdgeClient
+from edge.agent.clip_extractor import ClipExtractor, has_mp4_signature
+from edge.agent.config import EdgeAgentConfig
+from edge.agent.frigate_bridge import translate_frigate_mqtt_event
+from edge.agent.worker import EdgeAgentWorker
+
+
+def _valid_mp4(size: int = 1024) -> bytes:
+    return b"\x00\x00\x00\x18ftypmp42" + (b"Z" * size)
+
+
+def test_edge_agent_config_from_env(monkeypatch, tmp_path):
+    monkeypatch.setenv("TOCMANAGER_API_URL", "https://api.example.com/api/v1/")
+    monkeypatch.setenv("EDGE_NODE_TOKEN", "tm_edge_btq_secret")
+    monkeypatch.setenv("EDGE_ALLOWED_LABELS", "person, handbag")
+    monkeypatch.setenv("SAMPLE_VIDEOS_DIR", str(tmp_path))
+
+    cfg = EdgeAgentConfig.from_env()
+    assert cfg.api_url == "https://api.example.com/api/v1"
+    assert cfg.edge_token == "tm_edge_btq_secret"
+    assert cfg.allowed_labels == ("person", "handbag")
+    assert cfg.sample_videos_dir == tmp_path
+
+
+def test_clip_extractor_uses_frigate_then_sample_fallback(tmp_path):
+    sample = tmp_path / "akp_caisse_1.mp4"
+    sample.write_bytes(_valid_mp4(512))
+
+    def handler_ok(request: httpx.Request) -> httpx.Response:
+        assert "/api/akp_caisse_1/start/" in str(request.url)
+        return httpx.Response(200, content=_valid_mp4(256))
+
+    extractor_frigate = ClipExtractor(
+        frigate_url="http://frigate:5000",
+        sample_videos_dir=tmp_path,
+        http_client=httpx.Client(transport=httpx.MockTransport(handler_ok)),
+    )
+    clip = extractor_frigate.extract_clip(
+        "akp_caisse_1", "2026-12-08T10:00:00Z", "2026-12-08T10:00:30Z"
+    )
+    assert len(clip) == len(_valid_mp4(256))
+    assert has_mp4_signature(clip)
+
+    def handler_404(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(404)
+
+    extractor_fallback = ClipExtractor(
+        frigate_url="http://frigate:5000",
+        sample_videos_dir=tmp_path,
+        http_client=httpx.Client(transport=httpx.MockTransport(handler_404)),
+    )
+    fallback_clip = extractor_fallback.extract_clip(
+        "akp_caisse_1", "2026-12-08T10:00:00Z", "2026-12-08T10:00:30Z"
+    )
+    assert len(fallback_clip) == len(_valid_mp4(512))
+
+    empty_dir = tmp_path / "empty"
+    empty_dir.mkdir()
+    extractor_empty = ClipExtractor(
+        frigate_url="http://frigate:5000",
+        sample_videos_dir=empty_dir,
+        http_client=httpx.Client(transport=httpx.MockTransport(handler_404)),
+    )
+    with pytest.raises(RuntimeError):
+        extractor_empty.extract_clip("akp_caisse_1", "2026-12-08T10:00:00Z", "2026-12-08T10:00:30Z")
+
+
+def test_translate_frigate_mqtt_event_filters_and_maps():
+    assert translate_frigate_mqtt_event("not-json") is None
+    assert translate_frigate_mqtt_event(json.dumps({"type": "update", "after": {"label": "person", "score": 0.9, "camera": "cam1"}})) is None
+    assert translate_frigate_mqtt_event(json.dumps({"type": "new", "after": {"label": "car", "score": 0.95, "camera": "cam1"}})) is None
+    assert translate_frigate_mqtt_event(json.dumps({"type": "new", "after": {"label": "person", "score": 0.3, "camera": "cam1"}})) is None
+
+    payload = json.dumps({
+        "type": "new",
+        "after": {
+            "id": "1733700000.123-abc",
+            "camera": "akp_caisse_1",
+            "label": "person",
+            "top_score": 0.89,
+            "start_time": 1733700000,
+            "end_time": 1733700018,
+            "entered_zones": ["zone_caisse"],
+        },
+    })
+    ev = translate_frigate_mqtt_event(payload)
+    assert ev is not None
+    assert ev["stream_key"] == "akp_caisse_1"
+    assert ev["event_type"] == "drawer_open"
+    assert ev["severity"] == "high"
+    assert ev["external_event_id"] == "1733700000.123-abc"
+    assert ev["request_clip"] is True
+
+
+def test_edge_agent_worker_processes_uploads_and_failures(tmp_path):
+    good_clip = tmp_path / "cam_ok.mp4"
+    good_clip.write_bytes(_valid_mp4(128))
+    calls = []
+
+    def api_handler(request: httpx.Request) -> httpx.Response:
+        calls.append((request.method, request.url.path))
+        if request.url.path.endswith("/edge/cameras"):
+            return httpx.Response(200, json=[{"id": "c1", "stream_key": "cam_ok"}])
+        if request.url.path.endswith("/edge/heartbeat"):
+            return httpx.Response(200, json={"updated_cameras": 1, "status": "online"})
+        if request.url.path.endswith("/edge/clip-requests"):
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "id": "req-ok",
+                        "stream_key": "cam_ok",
+                        "window_start": "2026-12-08T10:00:00Z",
+                        "window_end": "2026-12-08T10:00:20Z",
+                    },
+                    {
+                        "id": "req-fail",
+                        "stream_key": "cam_missing",
+                        "window_start": "2026-12-08T10:00:00Z",
+                        "window_end": "2026-12-08T10:00:20Z",
+                    },
+                ],
+            )
+        if request.url.path.endswith("/upload"):
+            return httpx.Response(200, json={"clip_status": "ready"})
+        if request.url.path.endswith("/fail"):
+            return httpx.Response(200, json={"status": "failed"})
+        return httpx.Response(404)
+
+    class SelectiveExtractor(ClipExtractor):
+        def extract_clip(self, stream_key: str, window_start: str, window_end: str) -> bytes:
+            if stream_key == "cam_missing":
+                raise RuntimeError("Source indisponible")
+            return Path(good_clip).read_bytes()
+
+    cfg = EdgeAgentConfig(api_url="http://api.local/api/v1", edge_token="tm_edge_btq_123")
+    api_cli = TocManagerEdgeClient(
+        cfg.api_url,
+        cfg.edge_token,
+        client=httpx.Client(transport=httpx.MockTransport(api_handler)),
+    )
+    worker = EdgeAgentWorker(cfg, api_client=api_cli, clip_extractor=SelectiveExtractor())
+
+    assert worker.run_heartbeat_once() == 1
+    assert worker.process_pending_clips_once() == 1
+    assert ("POST", "/api/v1/surveillance/edge/clip-requests/req-ok/upload") in calls
+    assert ("POST", "/api/v1/surveillance/edge/clip-requests/req-fail/fail") in calls

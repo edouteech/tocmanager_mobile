@@ -156,3 +156,36 @@ class ClipPlaybackTokenOut(BaseModel):
     token: str
     playback_url: str
     expires_in: int
+
+
+class EdgeHeartbeatRequest(BaseModel):
+    firmware_version: Optional[str] = Field(None, max_length=50)
+    camera_statuses: Dict[str, Literal["online", "offline"]] = Field(default_factory=dict)
+
+
+class EdgeHeartbeatOut(UtcSchema):
+    edge_node_id: str
+    status: str
+    last_heartbeat_at: datetime
+    updated_cameras: int
+
+
+class EdgeEventIngestRequest(BaseModel):
+    stream_key: str = Field(..., min_length=1, max_length=120)
+    event_type: str = Field("suspicious_gesture", min_length=2, max_length=50)
+    severity: Literal["low", "medium", "high"] = "medium"
+    started_at: datetime
+    ended_at: datetime
+    external_event_id: Optional[str] = Field(None, max_length=120)
+    metadata_json: Dict[str, Any] = Field(default_factory=dict)
+    request_clip: bool = True
+
+
+class EdgeEventIngestOut(UtcSchema):
+    event: VideoEventOut
+    clip_request_id: Optional[str] = None
+    deduplicated: bool = False
+
+
+class ClipRequestFailRequest(BaseModel):
+    error_message: str = Field(..., min_length=1, max_length=1000)
