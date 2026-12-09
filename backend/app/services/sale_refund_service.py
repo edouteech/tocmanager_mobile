@@ -7,6 +7,7 @@ from app.models import AuditLog, Client, Magasin, Product, Vente, VenteItem
 from app.schemas.cash import SaleRefundRequest
 from app.services.stock_service import adjust_magasin_stock
 from app.services.tenant_context_service import TenantContext
+from app.services.video_correlation_service import correlate_vente_refunded
 
 
 def refund_vente(
@@ -119,6 +120,7 @@ def refund_vente(
         },
         created_at=now,
     ))
+    correlate_vente_refunded(db, vente, refunded_value, payload.reason.strip(), now)
     db.commit()
     db.refresh(vente)
     return vente

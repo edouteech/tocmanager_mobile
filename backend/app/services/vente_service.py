@@ -11,6 +11,7 @@ from app.schemas.entities import VenteCreate
 from app.services.entitlements import check_feature_access
 from app.services.stock_service import adjust_magasin_stock, check_and_get_availability
 from app.services.tenant_context_service import TenantContext, resolve_operational_magasin
+from app.services.video_correlation_service import correlate_vente_created
 
 
 def _generate_unique_ticket_number(db: Session, boutique_id: str, today_str: str, salt: bool = False) -> str:
@@ -208,4 +209,6 @@ def create_vente_transaction(
         db.add(new_vente)
         db.commit()
     db.refresh(new_vente)
+    if correlate_vente_created(db, new_vente):
+        db.commit()
     return new_vente

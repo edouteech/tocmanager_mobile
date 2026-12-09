@@ -12,6 +12,7 @@ from app.services.sync_push_helpers import (
     is_stale_update,
 )
 from app.services.tenant_context_service import TenantContext, resolve_operational_magasin
+from app.services.video_correlation_service import correlate_vente_cancelled, correlate_vente_created
 
 
 def _resolve_unique_ticket_number(
@@ -99,6 +100,7 @@ def _apply_existing_vente_update(
                             user_id=v_uid, user_name=v_uname,
                         )
             adjust_client_credit_delta(db, boutique_id, old_client_ref, -old_credit, clients_balance_applied, now)
+            correlate_vente_cancelled(db, existing, existing.deleted_at or now)
         return
 
     existing.deleted_at = None
@@ -184,14 +186,15 @@ def push_ventes(
                 )
                 v_status = "cancelled" if v.deleted_at is not None else v.status
                 resolved_ticket = _resolve_unique_ticket_number(db, boutique_id, v.ticket_number, v.sync_id)
-                db.add(Vente(
+                new_vente = Vente(
                     sync_id=v.sync_id, boutique_id=boutique_id, magasin_id=v_mag.id,
                     ticket_number=resolved_ticket, client_sync_id=client_ref, client_name=v.client_name,
                     user_id=v_uid, user_name=v_uname, total_amount=v.total_amount, paid_amount=v.paid_amount,
                     discount_amount=v.discount_amount, payment_method=v.payment_method, status=v_status,
                     notes=v.notes, created_at=v.created_at, updated_at=v.updated_at or v.created_at,
                     deleted_at=v.deleted_at,
-                ))
+                )
+                db.add(new_vente)
                 for item in v.items:
                     db.add(VenteItem(
                         sync_id=item.sync_id or None, vente_sync_id=v.sync_id, product_sync_id=item.product_sync_id,
@@ -225,6 +228,11 @@ def push_ventes(
                         created_at=v.created_at,
                     ))
                 db.flush()
+                if not payload.is_initial_sync:
+                    if v.deleted_at is not None or v_status == "cancelled":
+                        correlate_vente_cancelled(db, new_vente, v.deleted_at or v.created_at)
+                    else:
+                        correlate_vente_created(db, new_vente)
                 synced_uuids.append(v.sync_id)
         except Exception as exc:
             errors.append(f"Vente {v.sync_id}: {exc}")

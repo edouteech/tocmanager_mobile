@@ -13,11 +13,8 @@ from app.models import (
     Vente,
 )
 from app.schemas.cash import CashSessionCloseRequest, CashSessionOpenRequest
-from app.services.tenant_context_service import (
-    TenantContext,
-    resolve_operational_magasin,
-    resolve_read_magasin_id,
-)
+from app.services.tenant_context_service import TenantContext, resolve_operational_magasin, resolve_read_magasin_id
+from app.services.video_correlation_service import correlate_cash_session_closed, correlate_cash_session_opened
 
 CASH_METHODS = {"espèces", "especes", "cash"}
 MOBILE_METHODS = {"mobile money", "wave", "orange money", "moov money", "mtn", "celtiis", "flooz", "t-money"}
@@ -94,6 +91,7 @@ def open_cash_session(
         details={"magasin": magasin.name, "opening_balance": session.opening_balance},
         created_at=now,
     ))
+    correlate_cash_session_opened(db, session)
     db.commit()
     db.refresh(session)
     return _serialize_session(db, session)
@@ -240,6 +238,7 @@ def close_cash_session(
         },
         created_at=now,
     ))
+    correlate_cash_session_closed(db, session)
     db.commit()
     db.refresh(session)
     return _serialize_session(db, session)
