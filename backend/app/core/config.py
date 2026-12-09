@@ -50,6 +50,10 @@ class Settings(BaseSettings):
     S3_PUBLIC_BASE_URL: Optional[str] = os.getenv("S3_PUBLIC_BASE_URL")
     LOCAL_UPLOAD_DIR: str = os.getenv("LOCAL_UPLOAD_DIR", "./uploads")
 
+    # Surveillance video clips
+    SURVEILLANCE_CLIP_MAX_MB: int = int(os.getenv("SURVEILLANCE_CLIP_MAX_MB", "50"))
+    SURVEILLANCE_CLIP_TOKEN_TTL_SECONDS: int = int(os.getenv("SURVEILLANCE_CLIP_TOKEN_TTL_SECONDS", "300"))
+
     # Observability & Sentry
     SENTRY_DSN: Optional[str] = os.getenv("SENTRY_DSN")
     SENTRY_TRACES_SAMPLE_RATE: float = float(os.getenv("SENTRY_TRACES_SAMPLE_RATE", "0.1"))

@@ -2,7 +2,7 @@ from fastapi import APIRouter
 from app.api.v1.endpoints import (
     auth, auth_security, sync, products, categories, ventes, users, reports, audit,
     clients, suppliers, approvisionnements, decaissements, settings,
-    saas_public, saas_admin, tenant, billing, transfers, stock_movements, cash_sessions, uploads, surveillance
+    saas_public, saas_admin, tenant, billing, transfers, stock_movements, cash_sessions, uploads, surveillance, surveillance_clips
 )
 
 api_router = APIRouter()
@@ -40,3 +40,4 @@ api_router.include_router(users.router, prefix="/users", tags=["Utilisateurs & R
 api_router.include_router(audit.router, prefix="/audit", tags=["Journal d'Audit & Sécurité"])
 api_router.include_router(uploads.router, prefix="/uploads", tags=["Stockage Médias"])
 api_router.include_router(surveillance.router, prefix="/surveillance", tags=["Vidéosurveillance & Incidents"])
+api_router.include_router(surveillance_clips.router, prefix="/surveillance", tags=["Vidéosurveillance Clips & Revue"])
