@@ -189,3 +189,19 @@ class EdgeEventIngestOut(UtcSchema):
 
 class ClipRequestFailRequest(BaseModel):
     error_message: str = Field(..., min_length=1, max_length=1000)
+
+
+class ClipPurgeRequest(BaseModel):
+    retention_days: Optional[int] = Field(None, ge=1, le=3650)
+    dry_run: bool = False
+
+
+class ClipPurgeOut(UtcSchema):
+    boutique_id: str
+    retention_days: int
+    cutoff_at: datetime
+    dry_run: bool
+    scanned: int
+    expired_count: int
+    files_deleted: int
+    storage_errors: int
