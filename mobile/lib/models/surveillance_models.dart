@@ -60,16 +60,27 @@ class VideoEventModel {
     switch (eventType) {
       case 'sale_refund':
         return 'Remboursement vente';
+      case 'sale_cancelled':
+        return 'Vente annulée';
+      case 'high_discount':
       case 'sale_discount_high':
         return 'Remise élevée';
+      case 'after_hours_sale':
+        return 'Vente hors horaires';
+      case 'after_hours_cash_open':
+        return 'Ouverture caisse hors horaires';
       case 'cash_discrepancy':
         return 'Écart de caisse';
+      case 'after_hours_expense':
+        return 'Décaissement hors horaires';
       case 'decaissement':
         return 'Décaissement';
       case 'suspicious_gesture':
         return 'Geste suspect';
       case 'drawer_open':
         return 'Ouverture tiroir';
+      case 'intrusion':
+        return 'Intrusion zone sensible';
       case 'manual_incident':
         return 'Incident manuel';
       default:
