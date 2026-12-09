@@ -6,3 +6,4 @@ export * from './partners';
 export * from './finance';
 export * from './saas';
 export * from './admin';
+export * from './surveillance';

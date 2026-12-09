@@ -18,6 +18,7 @@ import {
   CreditCard,
   ArrowRightLeft,
   Calculator,
+  Video,
 } from 'lucide-react';
 import { useAuthStore } from '../../stores/authStore';
 import { useTenantStore } from '../../stores/tenantStore';
@@ -71,6 +72,7 @@ export const Sidebar: React.FC = () => {
   // Group 3: Paramètres & Administration
   const adminNavItems: NavItem[] = [
     { to: '/magasins', label: 'Magasins & Points de Vente', icon: Store, roles: ['owner', 'store_admin', 'merchant', 'manager'] },
+    { to: '/surveillance', label: 'Vidéosurveillance', icon: Video, roles: ['owner', 'store_admin', 'merchant', 'manager'] },
     { to: '/parametres', label: 'Paramètres Boutique', icon: Settings, roles: ['owner', 'store_admin', 'merchant'] },
     { to: '/utilisateurs', label: 'Utilisateurs & Rôles', icon: UserCheck, roles: ['owner', 'store_admin', 'merchant'] },
     { to: '/audit', label: "Journal d'Audit", icon: ShieldCheck, roles: ['owner', 'store_admin', 'merchant'], featureCode: 'module_audit_logs' },
