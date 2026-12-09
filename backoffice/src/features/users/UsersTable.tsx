@@ -67,7 +67,12 @@ export const UsersTable: React.FC<UsersTableProps> = ({
                       </div>
                     </td>
                     <td className={tableClasses.td}>
-                      <span className="badge-toc-primary capitalize">{u.role}</span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="badge-toc-primary capitalize">{u.role}</span>
+                        {u.role === 'manager' && (u.permissions || []).includes('surveillance.live') && (
+                          <span className="badge-toc-success text-[10px]">Direct</span>
+                        )}
+                      </div>
                     </td>
                     <td className={tableClasses.td}>
                       <div className="flex items-center gap-1.5 text-xs text-[#5A7184] dark:text-slate-300">

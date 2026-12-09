@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Bell, Cctv, Plus, Video } from 'lucide-react';
+import { Bell, Cctv, Plus, Radio, Video } from 'lucide-react';
 import { Camera, EdgeNodeCreated } from '../../types';
 import { useAuthStore } from '../../stores/authStore';
 import { useTenantStore } from '../../stores/tenantStore';
@@ -8,9 +8,10 @@ import { AlertsCenterTab } from './AlertsCenterTab';
 import { CameraFormModal, CameraFormPayload } from './CameraFormModal';
 import { CamerasTable } from './CamerasTable';
 import { EdgeNodesSection } from './EdgeNodesSection';
+import { LiveCamerasTab } from './LiveCamerasTab';
 import { useSurveillanceCameras } from './useSurveillanceCameras';
 
-type SurveillanceTab = 'alerts' | 'cameras';
+type SurveillanceTab = 'alerts' | 'cameras' | 'live';
 
 export const SurveillancePage: React.FC = () => {
   const user = useAuthStore((s) => s.user);
@@ -23,6 +24,12 @@ export const SurveillancePage: React.FC = () => {
 
   const canManageNodes =
     user?.role === 'owner' || user?.role === 'store_admin' || user?.role === 'admin' || user?.role === 'merchant';
+  const canViewLive = Boolean(
+    user &&
+      (canManageNodes ||
+        (user.permissions || []).includes('*') ||
+        (user.permissions || []).includes('surveillance.live'))
+  );
   const defaultMagasinId = !isConsolidatedView && currentMagasin ? currentMagasin.id : magasins[0]?.id;
 
   const {
@@ -99,10 +106,26 @@ export const SurveillancePage: React.FC = () => {
             <Cctv className="w-3.5 h-3.5" />
             <span>Caméras & Boîtiers</span>
           </button>
+          {canViewLive && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('live')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                activeTab === 'live'
+                  ? 'bg-[#29ABE2] text-white shadow-sm'
+                  : 'text-[#5A7184] dark:text-slate-300 hover:text-[#1C2B3A]'
+              }`}
+            >
+              <Radio className="w-3.5 h-3.5" />
+              <span>Direct</span>
+            </button>
+          )}
         </div>
       </div>
 
-      {activeTab === 'alerts' ? (
+      {activeTab === 'live' && canViewLive ? (
+        <LiveCamerasTab cameras={cameras} />
+      ) : activeTab === 'alerts' || (activeTab === 'live' && !canViewLive) ? (
         <AlertsCenterTab cameras={cameras} />
       ) : (
         <>

@@ -2,7 +2,7 @@ from fastapi import APIRouter
 from app.api.v1.endpoints import (
     auth, auth_security, sync, products, categories, ventes, users, reports, audit,
     clients, suppliers, approvisionnements, decaissements, settings,
-    saas_public, saas_admin, tenant, billing, transfers, stock_movements, cash_sessions, uploads, surveillance, surveillance_clips, surveillance_edge
+    saas_public, saas_admin, tenant, billing, transfers, stock_movements, cash_sessions, uploads, surveillance, surveillance_clips, surveillance_edge, surveillance_live
 )
 
 api_router = APIRouter()
@@ -42,3 +42,4 @@ api_router.include_router(uploads.router, prefix="/uploads", tags=["Stockage Mé
 api_router.include_router(surveillance.router, prefix="/surveillance", tags=["Vidéosurveillance & Incidents"])
 api_router.include_router(surveillance_clips.router, prefix="/surveillance", tags=["Vidéosurveillance Clips & Revue"])
 api_router.include_router(surveillance_edge.router, prefix="/surveillance", tags=["Vidéosurveillance Ingestion Edge"])
+api_router.include_router(surveillance_live.router, prefix="/surveillance", tags=["Vidéosurveillance Direct Live"])

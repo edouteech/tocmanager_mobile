@@ -5,6 +5,7 @@ import type {
   ClipPlaybackToken,
   EdgeNode,
   EdgeNodeCreated,
+  LiveStreamToken,
   PaginatedResponse,
   SurveillanceSummary,
   VideoEvent,
@@ -90,4 +91,9 @@ export const surveillanceApi = {
     eventId: string,
     data: { review_status: Exclude<VideoEventReviewStatus, 'pending'>; review_notes?: string }
   ) => api.post<VideoEvent>(`/surveillance/events/${eventId}/review`, data).then((r) => r.data),
+
+  requestLiveToken: (cameraId: string) =>
+    api
+      .post<LiveStreamToken>(`/surveillance/cameras/${cameraId}/live-token`)
+      .then((r) => r.data),
 };

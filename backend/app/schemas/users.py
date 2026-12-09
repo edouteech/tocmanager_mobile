@@ -21,6 +21,7 @@ class UserCreate(BaseModel):
     role: AssignableTenantRole = "cashier"
     pin: Optional[str] = None
     assigned_magasin_ids: Optional[List[str]] = None
+    can_view_surveillance_live: Optional[bool] = None
 
     @field_validator("password")
     @classmethod
@@ -43,6 +44,7 @@ class UserUpdate(BaseModel):
     pin: Optional[str] = None
     is_active: Optional[bool] = None
     assigned_magasin_ids: Optional[List[str]] = None
+    can_view_surveillance_live: Optional[bool] = None
 
     @field_validator("password")
     @classmethod

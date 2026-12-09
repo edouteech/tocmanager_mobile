@@ -44,6 +44,7 @@ export const usersApi = {
     role: string;
     pin?: string | null;
     assigned_magasin_ids?: string[];
+    can_view_surveillance_live?: boolean;
   }) => api.post<UserBrief>('/users', data).then((r) => r.data),
   update: (
     id: string,
@@ -55,6 +56,7 @@ export const usersApi = {
       pin?: string | null;
       is_active: boolean;
       assigned_magasin_ids?: string[];
+      can_view_surveillance_live?: boolean;
     }>
   ) => api.put<UserBrief>(`/users/${id}`, data).then((r) => r.data),
   delete: (id: string) => api.delete(`/users/${id}`),

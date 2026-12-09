@@ -82,3 +82,12 @@ export interface ClipPlaybackToken {
   playback_url: string;
   expires_in: number;
 }
+
+export interface LiveStreamToken {
+  token: string;
+  stream_key: string;
+  webrtc_url?: string | null;
+  hls_url?: string | null;
+  expires_in: number;
+  live_configured: boolean;
+}
