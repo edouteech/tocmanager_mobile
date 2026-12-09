@@ -1,6 +1,6 @@
 import React from 'react';
-import { Calendar, CreditCard, Tag, Trash2, UserCheck } from 'lucide-react';
-import { Decaissement } from '../../types';
+import { Calendar, CreditCard, Tag, Trash2, UserCheck, Video } from 'lucide-react';
+import { Decaissement, VideoEvent } from '../../types';
 import { formatFCFA, formatDateTime } from '../../lib/formatters';
 import { useDensity } from '../../context/DensityContext';
 import { getCategoryBadgeClass } from './expenseBadge';
@@ -9,14 +9,21 @@ interface ExpensesTableProps {
   expenses: Decaissement[];
   canDelete: boolean;
   onDelete: (expense: Decaissement) => void;
+  linkedVideoEvents?: Record<string, VideoEvent>;
+  onOpenVideo?: (event: VideoEvent) => void;
 }
 
 export const ExpensesTable: React.FC<ExpensesTableProps> = ({
   expenses,
   canDelete,
   onDelete,
+  linkedVideoEvents = {},
+  onOpenVideo,
 }) => {
   const { tableClasses } = useDensity();
+  const hasAnyVideo =
+    Boolean(onOpenVideo) && expenses.some((d) => Boolean(linkedVideoEvents[d.sync_id]));
+  const showActionsCol = canDelete || hasAnyVideo;
 
   return (
     <div className="card-toc overflow-hidden">
@@ -31,7 +38,7 @@ export const ExpensesTable: React.FC<ExpensesTableProps> = ({
               <th className={tableClasses.th}>Moyen</th>
               <th className={`${tableClasses.th} text-right`}>Montant</th>
               <th className={tableClasses.th}>Opérateur</th>
-              {canDelete && <th className={`${tableClasses.th} text-right`}>Action</th>}
+              {showActionsCol && <th className={`${tableClasses.th} text-right`}>Action</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-[#E8EFF5] dark:divide-dark-600/60">
@@ -75,15 +82,31 @@ export const ExpensesTable: React.FC<ExpensesTableProps> = ({
                     <span>{d.user_name || 'Système'}</span>
                   </div>
                 </td>
-                {canDelete && (
+                {showActionsCol && (
                   <td className={`${tableClasses.td} text-right`}>
-                    <button
-                      onClick={() => onDelete(d)}
-                      className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-xl transition"
-                      title="Annuler le décaissement"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <div className="inline-flex items-center justify-end gap-1.5">
+                      {linkedVideoEvents[d.sync_id] && onOpenVideo && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenVideo(linkedVideoEvents[d.sync_id])}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-xl text-xs font-bold text-[#29ABE2] hover:bg-[#E8F5FD] dark:hover:bg-dark-700 transition"
+                          title="Voir la vidéo"
+                          aria-label="Voir la vidéo"
+                        >
+                          <Video className="w-3.5 h-3.5" />
+                          <span>Voir la vidéo</span>
+                        </button>
+                      )}
+                      {canDelete && (
+                        <button
+                          onClick={() => onDelete(d)}
+                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-xl transition"
+                          title="Annuler le décaissement"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
                   </td>
                 )}
               </tr>

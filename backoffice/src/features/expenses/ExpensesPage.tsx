@@ -1,11 +1,14 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { Receipt, Plus, DollarSign, TrendingDown, Tag, Search, FileSpreadsheet } from 'lucide-react';
 import { formatFCFA } from '../../lib/formatters';
+import { VideoEvent } from '../../types';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
 import { IconInput } from '../../components/common/IconInput';
 import { PaginationControls } from '../../components/common/PaginationControls';
 import { SummaryChipsRow, SummaryChipItem } from '../../components/common/SummaryChipsRow';
 import { ViewToggle } from '../../components/common/ViewToggle';
+import { LinkedVideoDrawer } from '../surveillance/LinkedVideoDrawer';
+import { useLinkedVideoEvents } from '../surveillance/useLinkedVideoEvents';
 import { ExpenseCard } from './ExpenseCard';
 import { ExpensesTable } from './ExpensesTable';
 import { ExpenseFormModal } from './ExpenseFormModal';
@@ -22,6 +25,13 @@ export const ExpensesPage: React.FC = () => {
     isLoading, isFetching, isSubmitting, isDeleting,
     confirmDeleteExpense, openCreateModal, handleSubmit, handleExportExcel,
   } = useExpensesDirectory();
+
+  const [activeVideoEvent, setActiveVideoEvent] = useState<VideoEvent | null>(null);
+  const decaissementSyncIds = useMemo(
+    () => allExpenses.map((d) => d.sync_id),
+    [allExpenses]
+  );
+  const { decaissementsMap } = useLinkedVideoEvents({ decaissementSyncIds });
 
   const summaryChips: SummaryChipItem[] = [
     { label: 'Total Décaissements', value: formatFCFA(totalExpenses), color: 'danger', icon: <TrendingDown className="w-4 h-4" />, subtext: `${totalCount} dépenses au total` },
@@ -115,11 +125,25 @@ export const ExpensesPage: React.FC = () => {
       ) : viewMode === 'cards' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {allExpenses.map((d) => (
-            <ExpenseCard key={d.sync_id} expense={d} canDelete={canDeleteExpense} onDelete={setConfirmDelete} badgeClass={getCategoryBadgeClass(d.category || 'Général')} />
+            <ExpenseCard
+              key={d.sync_id}
+              expense={d}
+              canDelete={canDeleteExpense}
+              onDelete={setConfirmDelete}
+              badgeClass={getCategoryBadgeClass(d.category || 'Général')}
+              linkedVideoEvent={decaissementsMap[d.sync_id]}
+              onOpenVideo={setActiveVideoEvent}
+            />
           ))}
         </div>
       ) : (
-        <ExpensesTable expenses={allExpenses} canDelete={canDeleteExpense} onDelete={setConfirmDelete} />
+        <ExpensesTable
+          expenses={allExpenses}
+          canDelete={canDeleteExpense}
+          onDelete={setConfirmDelete}
+          linkedVideoEvents={decaissementsMap}
+          onOpenVideo={setActiveVideoEvent}
+        />
       )}
 
       <PaginationControls
@@ -156,6 +180,12 @@ export const ExpensesPage: React.FC = () => {
         message={confirmDelete ? `Confirmer l'annulation de la dépense "${confirmDelete.title}" (${formatFCFA(confirmDelete.amount)}) ?` : ''}
         confirmLabel="Confirmer l'annulation"
         isPending={isDeleting}
+      />
+
+      <LinkedVideoDrawer
+        event={activeVideoEvent}
+        onClose={() => setActiveVideoEvent(null)}
+        onEventUpdated={setActiveVideoEvent}
       />
     </div>
   );

@@ -8,8 +8,9 @@ import {
   Calendar,
   AlertCircle,
   CheckCircle2,
+  Video,
 } from 'lucide-react';
-import { Vente } from '../../types';
+import { Vente, VideoEvent } from '../../types';
 import { formatFCFA, formatDateTime } from '../../lib/formatters';
 
 interface VenteCardProps {
@@ -17,6 +18,8 @@ interface VenteCardProps {
   onSelect: (vente: Vente) => void;
   onPrint?: (vente: Vente) => void;
   onShareWhatsApp?: (vente: Vente) => void;
+  linkedVideoEvent?: VideoEvent;
+  onOpenVideo?: (event: VideoEvent) => void;
 }
 
 export const VenteCard: React.FC<VenteCardProps> = ({
@@ -24,6 +27,8 @@ export const VenteCard: React.FC<VenteCardProps> = ({
   onSelect,
   onPrint,
   onShareWhatsApp,
+  linkedVideoEvent,
+  onOpenVideo,
 }) => {
   const isCredit = vente.payment_method === 'Crédit' || (vente.paid_amount < vente.total_amount);
   const remaining = Math.max(0, vente.total_amount - (vente.paid_amount || 0));
@@ -106,6 +111,18 @@ export const VenteCard: React.FC<VenteCardProps> = ({
 
         {/* Quick action buttons */}
         <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+          {linkedVideoEvent && onOpenVideo && (
+            <button
+              type="button"
+              onClick={() => onOpenVideo(linkedVideoEvent)}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-xl text-[11px] font-bold text-[#29ABE2] hover:bg-[#E8F5FD] dark:hover:bg-dark-700 transition"
+              title="Voir la vidéo"
+              aria-label="Voir la vidéo"
+            >
+              <Video className="w-3.5 h-3.5" />
+              <span>Voir la vidéo</span>
+            </button>
+          )}
           {onShareWhatsApp && (
             <button
               type="button"

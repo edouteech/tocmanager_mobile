@@ -104,6 +104,14 @@ describe('SurveillancePage (TOC-049)', () => {
   });
 
   it('loads cameras and edge nodes, reloads on magasin change, and rotates edge token', async () => {
+    vi.spyOn(surveillanceApi, 'getEvents').mockResolvedValue({
+      items: [],
+      total: 0,
+      page: 1,
+      pages: 1,
+      limit: 20,
+      summary: { total: 0, pending: 0, confirmed: 0, false_positive: 0 },
+    });
     const getNodesSpy = vi.spyOn(surveillanceApi, 'getEdgeNodes').mockResolvedValue(NODES);
     const getCamsSpy = vi.spyOn(surveillanceApi, 'getCameras').mockResolvedValue(CAMERAS);
     const rotateSpy = vi.spyOn(surveillanceApi, 'rotateEdgeToken').mockResolvedValue({
@@ -112,6 +120,8 @@ describe('SurveillancePage (TOC-049)', () => {
     });
 
     renderSurveillance();
+
+    fireEvent.click(screen.getByRole('button', { name: /Caméras & Boîtiers/i }));
 
     expect(await screen.findByText('Boîtier Akpakpa')).toBeInTheDocument();
     expect(screen.getByText('Caisse 1')).toBeInTheDocument();
@@ -133,6 +143,14 @@ describe('SurveillancePage (TOC-049)', () => {
   });
 
   it('creates and deletes a camera via modal and confirm dialog', async () => {
+    vi.spyOn(surveillanceApi, 'getEvents').mockResolvedValue({
+      items: [],
+      total: 0,
+      page: 1,
+      pages: 1,
+      limit: 20,
+      summary: { total: 0, pending: 0, confirmed: 0, false_positive: 0 },
+    });
     vi.spyOn(surveillanceApi, 'getEdgeNodes').mockResolvedValue(NODES);
     vi.spyOn(surveillanceApi, 'getCameras').mockResolvedValue(CAMERAS);
     const createCamSpy = vi.spyOn(surveillanceApi, 'createCamera').mockResolvedValue({
@@ -144,6 +162,7 @@ describe('SurveillancePage (TOC-049)', () => {
     const deleteCamSpy = vi.spyOn(surveillanceApi, 'deleteCamera').mockResolvedValue(undefined);
 
     renderSurveillance();
+    fireEvent.click(screen.getByRole('button', { name: /Caméras & Boîtiers/i }));
     expect(await screen.findByText('Caisse 1')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Ajouter une caméra/i }));

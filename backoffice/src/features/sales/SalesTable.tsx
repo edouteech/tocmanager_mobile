@@ -1,6 +1,6 @@
 import React from 'react';
-import { CreditCard, FileText, Share2, ShoppingBag } from 'lucide-react';
-import { Vente } from '../../types';
+import { CreditCard, FileText, Share2, ShoppingBag, Video } from 'lucide-react';
+import { Vente, VideoEvent } from '../../types';
 import { formatFCFA, formatDateTime } from '../../lib/formatters';
 import { useDensity } from '../../context/DensityContext';
 
@@ -8,12 +8,16 @@ interface SalesTableProps {
   ventes: Vente[];
   onSelect: (vente: Vente) => void;
   onShareWhatsApp: (vente: Vente) => void;
+  linkedVideoEvents?: Record<string, VideoEvent>;
+  onOpenVideo?: (event: VideoEvent) => void;
 }
 
 export const SalesTable: React.FC<SalesTableProps> = ({
   ventes,
   onSelect,
   onShareWhatsApp,
+  linkedVideoEvents = {},
+  onOpenVideo,
 }) => {
   const { tableClasses } = useDensity();
 
@@ -65,6 +69,18 @@ export const SalesTable: React.FC<SalesTableProps> = ({
                 </td>
                 <td className={`${tableClasses.td} text-center`} onClick={(e) => e.stopPropagation()}>
                   <div className="flex items-center justify-center gap-1.5">
+                    {linkedVideoEvents[v.sync_id] && onOpenVideo && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenVideo(linkedVideoEvents[v.sync_id])}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-xl text-xs font-bold text-[#29ABE2] hover:bg-[#E8F5FD] dark:hover:bg-dark-700 transition"
+                        title="Voir la vidéo"
+                        aria-label="Voir la vidéo"
+                      >
+                        <Video className="w-3.5 h-3.5" />
+                        <span>Voir la vidéo</span>
+                      </button>
+                    )}
                     <button
                       onClick={() => onShareWhatsApp(v)}
                       className="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-xl transition"

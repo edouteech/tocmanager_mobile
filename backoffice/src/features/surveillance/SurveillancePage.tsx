@@ -1,17 +1,21 @@
 import React, { useState } from 'react';
-import { Plus, Video } from 'lucide-react';
+import { Bell, Cctv, Plus, Video } from 'lucide-react';
 import { Camera, EdgeNodeCreated } from '../../types';
 import { useAuthStore } from '../../stores/authStore';
 import { useTenantStore } from '../../stores/tenantStore';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
+import { AlertsCenterTab } from './AlertsCenterTab';
 import { CameraFormModal, CameraFormPayload } from './CameraFormModal';
 import { CamerasTable } from './CamerasTable';
 import { EdgeNodesSection } from './EdgeNodesSection';
 import { useSurveillanceCameras } from './useSurveillanceCameras';
 
+type SurveillanceTab = 'alerts' | 'cameras';
+
 export const SurveillancePage: React.FC = () => {
   const user = useAuthStore((s) => s.user);
   const { magasins, currentMagasin, isConsolidatedView } = useTenantStore();
+  const [activeTab, setActiveTab] = useState<SurveillanceTab>('alerts');
   const [issuedTokenNode, setIssuedTokenNode] = useState<EdgeNodeCreated | null>(null);
   const [isCamModalOpen, setIsCamModalOpen] = useState(false);
   const [editingCamera, setEditingCamera] = useState<Camera | null>(null);
@@ -65,53 +69,86 @@ export const SurveillancePage: React.FC = () => {
               Vidéosurveillance
             </h1>
             <p className="text-xs text-[#5A7184] dark:text-slate-400">
-              Gestion des boîtiers locaux et des caméras par magasin
+              Centre d&apos;alertes vidéo, relecture des clips et gestion des boîtiers locaux
             </p>
           </div>
         </div>
-      </div>
 
-      <EdgeNodesSection
-        nodes={edgeNodes}
-        isLoading={isLoadingNodes}
-        canManageNodes={canManageNodes}
-        magasins={magasins}
-        defaultMagasinId={defaultMagasinId}
-        tokenNode={issuedTokenNode}
-        onCloseTokenModal={() => setIssuedTokenNode(null)}
-        onCreateNode={(data) => createEdgeMutation.mutateAsync(data)}
-        onRotateToken={(id) => rotateTokenMutation.mutate(id)}
-        onDeleteNode={(id) => deleteEdgeMutation.mutate(id)}
-        isSubmitting={createEdgeMutation.isPending}
-      />
-
-      <section className="space-y-3">
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <h2 className="text-sm font-bold text-[#1C2B3A] dark:text-white">
-            Caméras ({cameras.length})
-          </h2>
+        <div className="inline-flex rounded-xl bg-[#F0F9FE] dark:bg-dark-800 p-1 border border-[#E8EFF5] dark:border-dark-600 self-start">
           <button
             type="button"
-            onClick={() => {
-              setEditingCamera(null);
-              setIsCamModalOpen(true);
-            }}
-            className="btn-primary text-xs py-2"
+            onClick={() => setActiveTab('alerts')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+              activeTab === 'alerts'
+                ? 'bg-[#29ABE2] text-white shadow-sm'
+                : 'text-[#5A7184] dark:text-slate-300 hover:text-[#1C2B3A]'
+            }`}
           >
-            <Plus className="w-4 h-4" /> Ajouter une caméra
+            <Bell className="w-3.5 h-3.5" />
+            <span>Centre d&apos;alertes</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('cameras')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+              activeTab === 'cameras'
+                ? 'bg-[#29ABE2] text-white shadow-sm'
+                : 'text-[#5A7184] dark:text-slate-300 hover:text-[#1C2B3A]'
+            }`}
+          >
+            <Cctv className="w-3.5 h-3.5" />
+            <span>Caméras & Boîtiers</span>
           </button>
         </div>
+      </div>
 
-        <CamerasTable
-          cameras={cameras}
-          isLoading={isLoadingCameras}
-          onEdit={(cam) => {
-            setEditingCamera(cam);
-            setIsCamModalOpen(true);
-          }}
-          onDelete={(cam) => setConfirmDeleteCam(cam)}
-        />
-      </section>
+      {activeTab === 'alerts' ? (
+        <AlertsCenterTab cameras={cameras} />
+      ) : (
+        <>
+          <EdgeNodesSection
+            nodes={edgeNodes}
+            isLoading={isLoadingNodes}
+            canManageNodes={canManageNodes}
+            magasins={magasins}
+            defaultMagasinId={defaultMagasinId}
+            tokenNode={issuedTokenNode}
+            onCloseTokenModal={() => setIssuedTokenNode(null)}
+            onCreateNode={(data) => createEdgeMutation.mutateAsync(data)}
+            onRotateToken={(id) => rotateTokenMutation.mutate(id)}
+            onDeleteNode={(id) => deleteEdgeMutation.mutate(id)}
+            isSubmitting={createEdgeMutation.isPending}
+          />
+
+          <section className="space-y-3">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <h2 className="text-sm font-bold text-[#1C2B3A] dark:text-white">
+                Caméras ({cameras.length})
+              </h2>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingCamera(null);
+                  setIsCamModalOpen(true);
+                }}
+                className="btn-primary text-xs py-2"
+              >
+                <Plus className="w-4 h-4" /> Ajouter une caméra
+              </button>
+            </div>
+
+            <CamerasTable
+              cameras={cameras}
+              isLoading={isLoadingCameras}
+              onEdit={(cam) => {
+                setEditingCamera(cam);
+                setIsCamModalOpen(true);
+              }}
+              onDelete={(cam) => setConfirmDeleteCam(cam)}
+            />
+          </section>
+        </>
+      )}
 
       <CameraFormModal
         isOpen={isCamModalOpen}

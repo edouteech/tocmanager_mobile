@@ -1,6 +1,6 @@
 import React from 'react';
-import { FileText, Printer, RotateCcw, Share2 } from 'lucide-react';
-import { Vente } from '../../types';
+import { FileText, Printer, RotateCcw, Share2, Video } from 'lucide-react';
+import { Vente, VideoEvent } from '../../types';
 import { formatFCFA, formatDateTime } from '../../lib/formatters';
 import { Drawer } from '../../components/common/Drawer';
 
@@ -13,6 +13,8 @@ interface SaleDetailDrawerProps {
   onShareWhatsApp: (vente: Vente) => void;
   onRequestRefund: (vente: Vente) => void;
   onPrint: () => void;
+  linkedVideoEvent?: VideoEvent;
+  onOpenVideo?: (event: VideoEvent) => void;
 }
 
 export const SaleDetailDrawer: React.FC<SaleDetailDrawerProps> = ({
@@ -24,6 +26,8 @@ export const SaleDetailDrawer: React.FC<SaleDetailDrawerProps> = ({
   onShareWhatsApp,
   onRequestRefund,
   onPrint,
+  linkedVideoEvent,
+  onOpenVideo,
 }) => (
   <Drawer
     isOpen={Boolean(vente)}
@@ -36,7 +40,18 @@ export const SaleDetailDrawer: React.FC<SaleDetailDrawerProps> = ({
     }
     subtitle="Détail complet de la transaction de caisse"
     footer={
-      <div className="no-print flex items-center justify-between w-full gap-2">
+      <div className="no-print flex items-center justify-between w-full gap-2 flex-wrap">
+        {vente && linkedVideoEvent && onOpenVideo && (
+          <button
+            type="button"
+            onClick={() => onOpenVideo(linkedVideoEvent)}
+            className="btn-secondary flex items-center gap-1.5 text-xs text-[#29ABE2]"
+            aria-label="Voir la vidéo"
+          >
+            <Video className="w-4 h-4" />
+            <span>Voir la vidéo</span>
+          </button>
+        )}
         {vente && (
           <button
             type="button"

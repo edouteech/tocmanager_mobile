@@ -1,15 +1,19 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Calculator, Lock, Unlock, History, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Calculator, Lock, Unlock, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { cashSessionsApi } from '../../lib/api';
-import { CashRegisterSession } from '../../types';
+import { CashRegisterSession, VideoEvent } from '../../types';
 import { useTenantStore, useTenantContextKey } from '../../stores/tenantStore';
 import { formatMoney, formatDateTime } from '../../lib/formatters';
+import { LinkedVideoDrawer } from '../surveillance/LinkedVideoDrawer';
+import { useLinkedVideoEvents } from '../surveillance/useLinkedVideoEvents';
+import { CashSessionsTable } from './CashSessionsTable';
 
 export const CashSessionsPage: React.FC = () => {
   const queryClient = useQueryClient();
   const [boutiqueKey, magasinKey] = useTenantContextKey();
   const { magasins, currentMagasin, isConsolidatedView } = useTenantStore();
+  const [activeVideoEvent, setActiveVideoEvent] = useState<VideoEvent | null>(null);
 
   const retailMagasins = magasins.filter((m) => m.is_active && !m.is_warehouse);
   const [openMagId, setOpenMagId] = useState<string>('');
@@ -32,6 +36,9 @@ export const CashSessionsPage: React.FC = () => {
     queryKey: ['cash-sessions-history', boutiqueKey, magasinKey],
     queryFn: () => cashSessionsApi.getAll(),
   });
+
+  const cashSessionIds = useMemo(() => history.map((s) => s.id), [history]);
+  const { cashSessionsMap } = useLinkedVideoEvents({ cashSessionIds });
 
   const openMutation = useMutation({
     mutationFn: cashSessionsApi.open,
@@ -190,50 +197,18 @@ export const CashSessionsPage: React.FC = () => {
         </div>
       )}
 
-      <div className="card-toc overflow-x-auto">
-        <div className="px-5 py-3.5 border-b border-slate-100 dark:border-dark-600 flex items-center gap-2 text-xs font-extrabold uppercase text-slate-500">
-          <History className="w-4 h-4 text-brand-500" />
-          <span>Historique des Clôtures Z</span>
-        </div>
-        {loadingHistory ? (
-          <div className="p-10 text-center text-xs text-slate-400">Chargement...</div>
-        ) : history.length === 0 ? (
-          <div className="p-10 text-center text-xs text-slate-400">Aucune session enregistrée.</div>
-        ) : (
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-dark-700/60 border-b border-slate-200 dark:border-dark-600 text-[11px] uppercase text-slate-500">
-              <tr>
-                <th className="py-3 px-4">Magasin</th>
-                <th className="py-3 px-4">Ouverture</th>
-                <th className="py-3 px-4">Statut</th>
-                <th className="py-3 px-4 text-right">Fond Initial</th>
-                <th className="py-3 px-4 text-right">Attendu Esp.</th>
-                <th className="py-3 px-4 text-right">Déclaré Esp.</th>
-                <th className="py-3 px-4 text-right">Écart</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-dark-600">
-              {history.map((s) => (
-                <tr key={s.id}>
-                  <td className="py-2.5 px-4 font-bold">{s.magasin_name || s.magasin_id}</td>
-                  <td className="py-2.5 px-4 text-slate-500">{formatDateTime(s.opened_at)}</td>
-                  <td className="py-2.5 px-4">
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${s.status === 'open' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-700'}`}>
-                      {s.status === 'open' ? 'OUVERTE' : 'CLÔTURÉE'}
-                    </span>
-                  </td>
-                  <td className="py-2.5 px-4 text-right font-mono">{formatMoney(s.opening_balance)}</td>
-                  <td className="py-2.5 px-4 text-right font-mono">{s.expected_cash != null ? formatMoney(s.expected_cash) : '-'}</td>
-                  <td className="py-2.5 px-4 text-right font-mono">{s.declared_cash != null ? formatMoney(s.declared_cash) : '-'}</td>
-                  <td className={`py-2.5 px-4 text-right font-mono font-bold ${(s.discrepancy || 0) < 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
-                    {s.discrepancy != null ? formatMoney(s.discrepancy) : '-'}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+      <CashSessionsTable
+        history={history}
+        isLoading={loadingHistory}
+        linkedVideoEvents={cashSessionsMap}
+        onOpenVideo={setActiveVideoEvent}
+      />
+
+      <LinkedVideoDrawer
+        event={activeVideoEvent}
+        onClose={() => setActiveVideoEvent(null)}
+        onEventUpdated={setActiveVideoEvent}
+      />
     </div>
   );
 };
