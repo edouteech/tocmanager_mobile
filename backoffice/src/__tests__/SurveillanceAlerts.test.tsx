@@ -8,6 +8,7 @@ import { CashSessionsTable } from '../features/cash/CashSessionsTable';
 import { ExpensesTable } from '../features/expenses/ExpensesTable';
 import { SalesTable } from '../features/sales/SalesTable';
 import { ClipVideoPlayer } from '../features/surveillance/ClipVideoPlayer';
+import { formatClipStatusShort } from '../features/surveillance/surveillanceLabels';
 import { SurveillancePage } from '../features/surveillance/SurveillancePage';
 import { surveillanceApi } from '../lib/api';
 import { useAuthStore } from '../stores/authStore';
@@ -186,6 +187,23 @@ describe('SurveillanceAlerts (TOC-053)', () => {
     const { container } = renderWithProviders(<ClipVideoPlayer event={EVENT_REQUESTED} />);
 
     expect(screen.getByText(/Clip vidéo indisponible pour le moment/i)).toBeInTheDocument();
+    expect(container.querySelector('video')).toBeNull();
+    expect(tokenSpy).not.toHaveBeenCalled();
+  });
+
+  it('displays clip failure status without requesting clip token when clip_status is failed', () => {
+    const tokenSpy = vi.spyOn(surveillanceApi, 'requestClipToken');
+    const eventFailed: VideoEvent = {
+      ...EVENT_REQUESTED,
+      id: 'evt-failed',
+      clip_status: 'failed',
+    };
+    const { container } = renderWithProviders(<ClipVideoPlayer event={eventFailed} />);
+
+    expect(
+      screen.getByText('Échec de récupération du clip vidéo par le boîtier local.')
+    ).toBeInTheDocument();
+    expect(formatClipStatusShort('failed')).toBe('Clip indisponible');
     expect(container.querySelector('video')).toBeNull();
     expect(tokenSpy).not.toHaveBeenCalled();
   });

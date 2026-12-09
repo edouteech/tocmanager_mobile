@@ -134,6 +134,49 @@ def test_edge_event_ingest_dedup_and_clip_fail_isolation(multi_tenant_env):
     )
     assert res_fail.status_code == 200
     assert res_fail.json()["status"] == "failed"
+    assert res_fail.json()["video_event_clip_status"] == "failed"
     req_row = db.query(ClipRequest).filter(ClipRequest.id == req_id).first()
     assert req_row.status == "failed"
     assert req_row.error_message == "RTSP stream offline"
+
+    ev_row = db.query(VideoEvent).filter(VideoEvent.id == d1["event"]["id"]).first()
+    assert ev_row.clip_status == "failed"
+    assert ev_row.metadata_json.get("clip_error") == "RTSP stream offline"
+
+    # A stale failure must not downgrade an event whose clip is already ready
+    ev_ready = VideoEvent(
+        boutique_id=ev_row.boutique_id,
+        magasin_id=ev_row.magasin_id,
+        camera_id=ev_row.camera_id,
+        source="edge",
+        event_type="drawer_open",
+        severity="high",
+        started_at=now - timedelta(seconds=10),
+        ended_at=now,
+        clip_status="ready",
+        clip_storage_key="boutiques/test/ready.mp4",
+        review_status="pending",
+    )
+    db.add(ev_ready)
+    db.flush()
+    stale_req = ClipRequest(
+        boutique_id=ev_row.boutique_id,
+        magasin_id=ev_row.magasin_id,
+        camera_id=ev_row.camera_id,
+        video_event_id=ev_ready.id,
+        window_start=now - timedelta(seconds=10),
+        window_end=now,
+        status="pending",
+    )
+    db.add(stale_req)
+    db.commit()
+
+    res_stale = client.post(
+        f"/api/v1/surveillance/edge/clip-requests/{stale_req.id}/fail",
+        headers=hdr_n1,
+        json={"error_message": "Late timeout"},
+    )
+    assert res_stale.status_code == 200
+    assert res_stale.json()["video_event_clip_status"] == "ready"
+    db.refresh(ev_ready)
+    assert ev_ready.clip_status == "ready"

@@ -99,19 +99,19 @@ export const ClipVideoPlayer: React.FC<ClipVideoPlayerProps> = ({
 
   if (!isClipReady) {
     const statusLabel = CLIP_STATUS_LABELS[event.clip_status] || 'Clip en cours de préparation.';
-    const isExpired = event.clip_status === 'expired';
+    const isClipUnavailable = event.clip_status === 'expired' || event.clip_status === 'failed';
     const isActiveWork = event.clip_status === 'uploading';
 
     return (
       <div className="rounded-2xl border border-[#E8EFF5] dark:border-dark-600 bg-[#F8FBFD] dark:bg-dark-800/70 p-6 flex flex-col items-center text-center gap-3">
         <div
           className={`w-11 h-11 rounded-2xl flex items-center justify-center ${
-            isExpired
+            isClipUnavailable
               ? 'bg-rose-50 dark:bg-rose-950/30 text-rose-500'
               : 'bg-[#E8F5FD] dark:bg-[#29ABE2]/15 text-[#29ABE2]'
           }`}
         >
-          {isExpired ? (
+          {isClipUnavailable ? (
             <AlertTriangle className="w-5 h-5" />
           ) : isActiveWork ? (
             <Loader2 className="w-5 h-5 animate-spin" />

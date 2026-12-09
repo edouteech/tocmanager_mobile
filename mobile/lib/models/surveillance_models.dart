@@ -98,6 +98,8 @@ class VideoEventModel {
         return 'Clip conservé localement sur le boîtier.';
       case 'expired':
         return 'Clip vidéo expiré.';
+      case 'failed':
+        return 'Échec de récupération du clip vidéo par le boîtier local.';
       default:
         return 'Clip en attente de récupération par le boîtier local.';
     }
