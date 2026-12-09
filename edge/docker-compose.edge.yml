@@ -68,3 +68,26 @@ services:
       - ./frigate/storage:/media/frigate
     environment:
       - FRIGATE_RTSP_PASSWORD=tocmanager
+
+  edge-agent:
+    build:
+      context: .
+      dockerfile: agent/Dockerfile
+    container_name: tocmanager_edge_agent
+    restart: unless-stopped
+    depends_on:
+      - mosquitto
+      - mediamtx
+      - frigate
+    volumes:
+      - ./sample_videos:/sample_videos:ro
+    environment:
+      - TOCMANAGER_API_URL=${TOCMANAGER_API_URL:-http://host.docker.internal:8000/api/v1}
+      - EDGE_NODE_TOKEN=${EDGE_NODE_TOKEN:-replace-with-tm_edge-token-from-backoffice}
+      - FRIGATE_URL=http://frigate:5000
+      - MEDIAMTX_RTSP_BASE=rtsp://mediamtx:8554
+      - SAMPLE_VIDEOS_DIR=/sample_videos
+      - MQTT_HOST=mosquitto
+      - MQTT_PORT=1883
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

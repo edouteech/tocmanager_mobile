@@ -29,7 +29,7 @@ router = APIRouter()
 SURVEILLANCE_MANAGERS = ["owner", "store_admin", "manager"]
 
 
-def _get_edge_node(
+def get_edge_node(
     x_edge_token: Optional[str] = Header(None, alias="X-Edge-Token"),
     db: Session = Depends(get_db),
 ) -> EdgeNode:
@@ -40,7 +40,7 @@ def _get_edge_node(
 
 @router.get("/edge/clip-requests", response_model=List[ClipRequestOut])
 def get_edge_clip_requests(
-    node: EdgeNode = Depends(_get_edge_node),
+    node: EdgeNode = Depends(get_edge_node),
     db: Session = Depends(get_db),
 ):
     return list_pending_clip_requests(db, node)
@@ -51,7 +51,7 @@ async def post_edge_clip_upload(
     request_id: str,
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
-    node: EdgeNode = Depends(_get_edge_node),
+    node: EdgeNode = Depends(get_edge_node),
     db: Session = Depends(get_db),
 ):
     raw_bytes = await file.read()
