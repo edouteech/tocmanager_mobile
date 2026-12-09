@@ -465,5 +465,32 @@ void main() {
         'Échec de récupération du clip vidéo par le boîtier local.',
       );
     });
+
+    test('VideoEventModel exposes localized French labels for all POS, Edge and legacy event types', () {
+      VideoEventModel buildEvent(String eventType) {
+        return VideoEventModel.fromMap({
+          'id': 'evt-$eventType',
+          'boutique_id': 'btq-1',
+          'magasin_id': 'mag-1',
+          'source': 'pos_correlation',
+          'event_type': eventType,
+          'severity': 'high',
+          'started_at': '2026-12-09T09:42:00Z',
+          'ended_at': '2026-12-09T09:42:30Z',
+          'clip_status': 'requested',
+          'review_status': 'pending',
+          'created_at': '2026-12-09T09:42:30Z',
+        });
+      }
+
+      expect(buildEvent('high_discount').eventTypeLabel, 'Remise élevée');
+      expect(buildEvent('sale_discount_high').eventTypeLabel, 'Remise élevée');
+      expect(buildEvent('after_hours_sale').eventTypeLabel, 'Vente hors horaires');
+      expect(buildEvent('sale_cancelled').eventTypeLabel, 'Vente annulée');
+      expect(buildEvent('after_hours_cash_open').eventTypeLabel, 'Ouverture caisse hors horaires');
+      expect(buildEvent('after_hours_expense').eventTypeLabel, 'Décaissement hors horaires');
+      expect(buildEvent('decaissement').eventTypeLabel, 'Décaissement');
+      expect(buildEvent('intrusion').eventTypeLabel, 'Intrusion zone sensible');
+    });
   });
 }

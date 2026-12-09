@@ -4,12 +4,21 @@ export const MANAGER_ROLES = ['owner', 'store_admin', 'manager', 'merchant'];
 
 export const EVENT_TYPE_LABELS: Record<string, string> = {
   sale_refund: 'Remboursement vente',
-  sale_discount_high: 'Remise élevée',
+  sale_cancelled: 'Vente annulée',
+  high_discount: 'Remise élevée',
+  after_hours_sale: 'Vente hors horaires',
+  after_hours_cash_open: 'Ouverture caisse hors horaires',
   cash_discrepancy: 'Écart de caisse',
-  decaissement: 'Décaissement',
+  after_hours_expense: 'Décaissement hors horaires',
   suspicious_gesture: 'Geste suspect',
   drawer_open: 'Ouverture tiroir',
+  intrusion: 'Intrusion zone sensible',
   manual_incident: 'Incident manuel',
+};
+
+export const LEGACY_EVENT_TYPE_LABELS: Record<string, string> = {
+  sale_discount_high: 'Remise élevée',
+  decaissement: 'Décaissement',
 };
 
 export const REVIEW_STATUS_META: Record<
@@ -45,7 +54,7 @@ export function formatClipStatusShort(clipStatus: ClipStatus): string {
 }
 
 export function formatEventType(eventType: string): string {
-  return EVENT_TYPE_LABELS[eventType] || eventType;
+  return EVENT_TYPE_LABELS[eventType] || LEGACY_EVENT_TYPE_LABELS[eventType] || eventType;
 }
 
 export function formatConfidencePercent(confidence?: number | null): string | null {

@@ -37,6 +37,7 @@ export const ClipVideoPlayer: React.FC<ClipVideoPlayerProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isFallbackFullscreen, setIsFallbackFullscreen] = useState(false);
   const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
+  const [playbackError, setPlaybackError] = useState(false);
 
   const isClipReady = event.clip_status === 'ready';
 
@@ -46,6 +47,17 @@ export const ClipVideoPlayer: React.FC<ClipVideoPlayerProps> = ({
     enabled: isClipReady,
     staleTime: TOKEN_STALE_MS,
   });
+
+  const playbackUrl = tokenQuery.data ? resolvePlaybackUrl(tokenQuery.data.playback_url) : null;
+
+  useEffect(() => {
+    setPlaybackError(false);
+  }, [event.id, playbackUrl]);
+
+  const handleRetryPlayback = () => {
+    setPlaybackError(false);
+    tokenQuery.refetch();
+  };
 
   useEffect(() => {
     const onFullscreenChange = () => {
@@ -188,12 +200,22 @@ export const ClipVideoPlayer: React.FC<ClipVideoPlayerProps> = ({
           <Loader2 className="w-6 h-6 animate-spin text-[#29ABE2]" />
           <span>Chargement du flux sécurisé...</span>
         </div>
-      ) : tokenQuery.isError || !tokenQuery.data ? (
-        <div className="h-56 flex flex-col items-center justify-center gap-3 text-slate-300 text-xs px-4 text-center">
-          <span>Impossible de récupérer le lien de lecture du clip.</span>
+      ) : tokenQuery.isError || !tokenQuery.data || playbackError ? (
+        <div role="alert" className="h-56 flex flex-col items-center justify-center gap-3 text-slate-200 text-xs px-6 text-center">
+          <AlertTriangle className="w-6 h-6 text-amber-400" />
+          <div className="space-y-1">
+            <p className="font-semibold text-white">
+              {playbackError ? 'Impossible de lire ce clip vidéo' : 'Impossible de récupérer le lien de lecture du clip.'}
+            </p>
+            {playbackError && (
+              <p className="text-slate-400">
+                Le fichier vidéo est introuvable (404), expiré ou dans un format non pris en charge par votre navigateur.
+              </p>
+            )}
+          </div>
           <button
             type="button"
-            onClick={() => tokenQuery.refetch()}
+            onClick={handleRetryPlayback}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white"
           >
             <RefreshCw className="w-3.5 h-3.5" />
@@ -202,15 +224,13 @@ export const ClipVideoPlayer: React.FC<ClipVideoPlayerProps> = ({
         </div>
       ) : (
         <video
-          src={resolvePlaybackUrl(tokenQuery.data.playback_url)}
+          src={playbackUrl ?? ''}
           controls
           playsInline
           preload="metadata"
-          className={
-            isFallbackFullscreen
-              ? 'w-full max-h-[85vh] bg-black object-contain'
-              : 'w-full max-h-72 bg-black object-contain'
-          }
+          onError={() => setPlaybackError(true)}
+          onLoadedData={() => setPlaybackError(false)}
+          className={isFallbackFullscreen ? 'w-full max-h-[85vh] bg-black object-contain' : 'w-full max-h-72 bg-black object-contain'}
         />
       )}
     </div>

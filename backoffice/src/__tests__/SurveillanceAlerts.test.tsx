@@ -8,7 +8,11 @@ import { CashSessionsTable } from '../features/cash/CashSessionsTable';
 import { ExpensesTable } from '../features/expenses/ExpensesTable';
 import { SalesTable } from '../features/sales/SalesTable';
 import { ClipVideoPlayer } from '../features/surveillance/ClipVideoPlayer';
-import { formatClipStatusShort } from '../features/surveillance/surveillanceLabels';
+import {
+  EVENT_TYPE_LABELS,
+  formatClipStatusShort,
+  formatEventType,
+} from '../features/surveillance/surveillanceLabels';
 import { SurveillancePage } from '../features/surveillance/SurveillancePage';
 import { surveillanceApi } from '../lib/api';
 import { useAuthStore } from '../stores/authStore';
@@ -314,5 +318,58 @@ describe('SurveillanceAlerts (TOC-053)', () => {
     fireEvent.click(videoButtons[1]);
     fireEvent.click(videoButtons[2]);
     expect(onOpenVideo).toHaveBeenCalledTimes(3);
+  });
+
+  it('shows a clear error state on video playback error and retries via requestClipToken', async () => {
+    const tokenSpy = vi
+      .spyOn(surveillanceApi, 'requestClipToken')
+      .mockResolvedValueOnce({
+        token: 'tok-missing',
+        playback_url: '/api/v1/surveillance/events/evt-2/clip?token=tok-missing',
+        expires_in: 300,
+      })
+      .mockResolvedValueOnce({
+        token: 'tok-recovered',
+        playback_url: '/api/v1/surveillance/events/evt-2/clip?token=tok-recovered',
+        expires_in: 300,
+      });
+
+    const { container } = renderWithProviders(<ClipVideoPlayer event={EVENT_READY} />);
+
+    const videoEl = await waitFor(() => {
+      const el = container.querySelector('video');
+      expect(el).not.toBeNull();
+      return el!;
+    });
+
+    fireEvent.error(videoEl);
+
+    expect(await screen.findByText('Impossible de lire ce clip vidéo')).toBeInTheDocument();
+    expect(container.querySelector('video')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /Réessayer/i }));
+
+    await waitFor(() => {
+      expect(tokenSpy).toHaveBeenCalledTimes(2);
+      const recoveredVideo = container.querySelector('video');
+      expect(recoveredVideo).not.toBeNull();
+      expect(recoveredVideo?.getAttribute('src')).toBe(
+        '/api/v1/surveillance/events/evt-2/clip?token=tok-recovered'
+      );
+    });
+  });
+
+  it('maps all canonical POS/Edge and legacy event types without duplicate filter labels', () => {
+    const labels = Object.values(EVENT_TYPE_LABELS);
+    expect(new Set(labels).size).toBe(labels.length);
+
+    expect(formatEventType('high_discount')).toBe('Remise élevée');
+    expect(formatEventType('after_hours_sale')).toBe('Vente hors horaires');
+    expect(formatEventType('sale_cancelled')).toBe('Vente annulée');
+    expect(formatEventType('after_hours_cash_open')).toBe('Ouverture caisse hors horaires');
+    expect(formatEventType('after_hours_expense')).toBe('Décaissement hors horaires');
+    expect(formatEventType('intrusion')).toBe('Intrusion zone sensible');
+    expect(formatEventType('sale_discount_high')).toBe('Remise élevée');
+    expect(formatEventType('decaissement')).toBe('Décaissement');
   });
 });
