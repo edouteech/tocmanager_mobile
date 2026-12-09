@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 import json
 import logging
 import time
-from typing import Any, Callable, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -14,10 +14,21 @@ def _to_iso_utc(epoch_value: Any, fallback: datetime) -> str:
     return fallback.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+def _classify_zone_event(zones: List[str], score: float) -> Tuple[str, str]:
+    """Map Frigate zone names and confidence score to TocManager event_type and severity."""
+    lowered = [z.lower() for z in zones]
+    if any("caisse" in z for z in lowered):
+        return "drawer_open", "high"
+    if any("reserve" in z or "stock" in z for z in lowered):
+        return "intrusion", "high"
+    return "suspicious_gesture", "high" if score >= 0.85 else "medium"
+
+
 def translate_frigate_mqtt_event(
     raw_payload: str | bytes,
     allowed_labels: Tuple[str, ...] = ("person",),
     min_score: float = 0.6,
+    require_zones: bool = False,
 ) -> Optional[Dict[str, Any]]:
     """Convert a Frigate MQTT `frigate/events` payload into an EdgeEventIngestRequest dict."""
     try:
@@ -49,18 +60,25 @@ def translate_frigate_mqtt_event(
     if not stream_key:
         return None
 
+    zones = [
+        str(z).strip()
+        for z in (after.get("entered_zones") or after.get("current_zones") or [])
+        if str(z).strip()
+    ]
+    if require_zones and not zones:
+        return None
+
     now = datetime.now(timezone.utc)
     started_at = _to_iso_utc(after.get("start_time"), now)
     ended_at = _to_iso_utc(after.get("end_time"), now)
 
-    zones = after.get("entered_zones") or after.get("current_zones") or []
-    is_cash_zone = any("caisse" in str(z).lower() for z in zones)
+    event_type, severity = _classify_zone_event(zones, score)
     event_id = str(after.get("id") or "").strip() or None
 
     return {
         "stream_key": stream_key,
-        "event_type": "drawer_open" if is_cash_zone else "suspicious_gesture",
-        "severity": "high" if is_cash_zone or score >= 0.85 else "medium",
+        "event_type": event_type,
+        "severity": severity,
         "started_at": started_at,
         "ended_at": ended_at,
         "external_event_id": event_id,
@@ -68,7 +86,7 @@ def translate_frigate_mqtt_event(
         "metadata_json": {
             "frigate_label": label,
             "frigate_score": round(score, 3),
-            "frigate_zones": list(zones),
+            "frigate_zones": zones,
             "frigate_msg_type": msg_type,
         },
     }
@@ -85,6 +103,8 @@ class FrigateMqttListener:
         allowed_labels: Tuple[str, ...] = ("person",),
         min_score: float = 0.6,
         cooldown_seconds: float = 0.0,
+        require_zones: bool = False,
+        topic: str = "frigate/events",
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.host = host
@@ -93,6 +113,8 @@ class FrigateMqttListener:
         self.allowed_labels = allowed_labels
         self.min_score = min_score
         self.cooldown_seconds = max(0.0, float(cooldown_seconds))
+        self.require_zones = bool(require_zones)
+        self.topic = (topic or "frigate/events").strip() or "frigate/events"
         self._clock = clock
         self._last_forwarded_at: Dict[str, float] = {}
         self._client = None
@@ -100,7 +122,10 @@ class FrigateMqttListener:
     def handle_raw_payload(self, raw_payload: str | bytes) -> bool:
         """Translate a Frigate MQTT payload, apply per-camera cooldown, and forward it."""
         translated = translate_frigate_mqtt_event(
-            raw_payload, allowed_labels=self.allowed_labels, min_score=self.min_score
+            raw_payload,
+            allowed_labels=self.allowed_labels,
+            min_score=self.min_score,
+            require_zones=self.require_zones,
         )
         if not translated:
             return False
@@ -126,7 +151,7 @@ class FrigateMqttListener:
         client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
 
         def handle_connect(cli, _userdata, _flags, _reason_code, _properties=None):
-            cli.subscribe("frigate/events")
+            cli.subscribe(self.topic)
 
         def handle_message(_cli, _userdata, msg):
             self.handle_raw_payload(msg.payload)

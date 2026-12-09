@@ -4,6 +4,13 @@ from pathlib import Path
 from typing import Tuple
 
 
+def _parse_bool_env(name: str, default: bool = False) -> bool:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in ("1", "true", "yes", "on")
+
+
 @dataclass(frozen=True)
 class EdgeAgentConfig:
     api_url: str
@@ -20,11 +27,14 @@ class EdgeAgentConfig:
     firmware_version: str = "toc-edge-1.0.0"
     clip_max_retries: int = 3
     event_cooldown_seconds: float = 30.0
+    require_zones: bool = False
+    mqtt_topic: str = "frigate/events"
 
     @classmethod
     def from_env(cls) -> "EdgeAgentConfig":
         raw_labels = os.getenv("EDGE_ALLOWED_LABELS", "person")
         labels = tuple(lbl.strip() for lbl in raw_labels.split(",") if lbl.strip()) or ("person",)
+        raw_topic = os.getenv("EDGE_MQTT_TOPIC", "frigate/events").strip()
         return cls(
             api_url=os.getenv("TOCMANAGER_API_URL", "http://host.docker.internal:8000/api/v1").rstrip("/"),
             edge_token=os.getenv("EDGE_NODE_TOKEN", "").strip(),
@@ -40,4 +50,6 @@ class EdgeAgentConfig:
             firmware_version=os.getenv("EDGE_FIRMWARE_VERSION", "toc-edge-1.0.0"),
             clip_max_retries=max(1, int(os.getenv("EDGE_CLIP_MAX_RETRIES", "3"))),
             event_cooldown_seconds=max(0.0, float(os.getenv("EDGE_EVENT_COOLDOWN_SECONDS", "30"))),
+            require_zones=_parse_bool_env("EDGE_REQUIRE_ZONES", default=False),
+            mqtt_topic=raw_topic or "frigate/events",
         )

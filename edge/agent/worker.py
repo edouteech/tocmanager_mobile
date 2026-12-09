@@ -87,6 +87,8 @@ class EdgeAgentWorker:
             allowed_labels=self.config.allowed_labels,
             min_score=self.config.min_detection_score,
             cooldown_seconds=self.config.event_cooldown_seconds,
+            require_zones=self.config.require_zones,
+            topic=self.config.mqtt_topic,
         )
         mqtt_listener.start()
         last_heartbeat = 0.0

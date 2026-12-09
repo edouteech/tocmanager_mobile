@@ -20,12 +20,16 @@ def test_edge_agent_config_from_env(monkeypatch, tmp_path):
     monkeypatch.setenv("EDGE_NODE_TOKEN", "tm_edge_btq_secret")
     monkeypatch.setenv("EDGE_ALLOWED_LABELS", "person, handbag")
     monkeypatch.setenv("SAMPLE_VIDEOS_DIR", str(tmp_path))
+    monkeypatch.setenv("EDGE_REQUIRE_ZONES", "true")
+    monkeypatch.setenv("EDGE_MQTT_TOPIC", "frigate/custom_events")
 
     cfg = EdgeAgentConfig.from_env()
     assert cfg.api_url == "https://api.example.com/api/v1"
     assert cfg.edge_token == "tm_edge_btq_secret"
     assert cfg.allowed_labels == ("person", "handbag")
     assert cfg.sample_videos_dir == tmp_path
+    assert cfg.require_zones is True
+    assert cfg.mqtt_topic == "frigate/custom_events"
 
 
 def test_clip_extractor_uses_frigate_then_sample_fallback(tmp_path):
@@ -256,3 +260,61 @@ def test_frigate_listener_applies_per_camera_cooldown():
     now[0] = 130.0
     assert listener.handle_raw_payload(make_payload("cam1", "e4")) is True
     assert [ev["external_event_id"] for ev in forwarded] == ["e1", "e3", "e4"]
+
+
+def test_translate_frigate_zone_filtering_and_classification():
+    from edge.agent.frigate_bridge import FrigateMqttListener
+
+    def make_zone_payload(cam: str, evt_id: str, zones: list[str], score: float = 0.82) -> str:
+        return json.dumps({
+            "type": "new",
+            "after": {
+                "id": evt_id,
+                "camera": cam,
+                "label": "person",
+                "top_score": score,
+                "start_time": 1733700000,
+                "end_time": 1733700010,
+                "entered_zones": zones,
+            },
+        })
+
+    out_of_zone = make_zone_payload("akp_caisse_1", "evt-empty", [])
+    assert translate_frigate_mqtt_event(out_of_zone, require_zones=True) is None
+    assert translate_frigate_mqtt_event(out_of_zone, require_zones=False) is not None
+
+    reserve_ev = translate_frigate_mqtt_event(
+        make_zone_payload("akp_reserve_1", "evt-res", ["zone_reserve"], score=0.72),
+        require_zones=True,
+    )
+    assert reserve_ev is not None
+    assert reserve_ev["event_type"] == "intrusion"
+    assert reserve_ev["severity"] == "high"
+
+    stock_ev = translate_frigate_mqtt_event(
+        make_zone_payload("akp_stock_1", "evt-stk", ["Zone_Stock_Fond"], score=0.72),
+        require_zones=True,
+    )
+    assert stock_ev is not None
+    assert stock_ev["event_type"] == "intrusion"
+    assert stock_ev["severity"] == "high"
+
+    forwarded = []
+    now = [200.0]
+    listener = FrigateMqttListener(
+        host="mosquitto",
+        port=1883,
+        on_event=forwarded.append,
+        cooldown_seconds=30.0,
+        require_zones=True,
+        topic="frigate/custom",
+        clock=lambda: now[0],
+    )
+    assert listener.topic == "frigate/custom"
+    # Out-of-zone event is ignored and must NOT trigger per-camera cooldown
+    assert listener.handle_raw_payload(make_zone_payload("akp_caisse_1", "e-out", [])) is False
+    now[0] = 201.0
+    assert listener.handle_raw_payload(make_zone_payload("akp_caisse_1", "e-in", ["zone_caisse"])) is True
+    assert len(forwarded) == 1
+    assert forwarded[0]["event_type"] == "drawer_open"
+    assert forwarded[0]["severity"] == "high"
