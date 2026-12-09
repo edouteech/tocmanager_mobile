@@ -75,6 +75,10 @@ class SurveillanceProvider extends ChangeNotifier {
     return _service.requestClipToken(eventId);
   }
 
+  Future<LiveStreamTokenModel> requestLiveToken(String cameraId) {
+    return _service.requestLiveToken(cameraId);
+  }
+
   Future<VideoEventModel?> reviewEvent({
     required String eventId,
     required String decision,

@@ -108,6 +108,30 @@ class SurveillanceService {
     );
   }
 
+  Future<LiveStreamTokenModel> requestLiveToken(String cameraId) async {
+    final baseUrl = await _serverUrlProvider();
+    final uri = Uri.parse('$baseUrl/surveillance/cameras/$cameraId/live-token');
+    final response = await _httpPost(uri);
+    if (response.statusCode != 200) {
+      throw SurveillanceException(_extractError(response.body, 'Flux direct indisponible.'));
+    }
+
+    final payload = jsonDecode(response.body) as Map<String, dynamic>;
+    final rawHls = payload['hls_url'] as String?;
+    final parsedHls = (rawHls != null && rawHls.trim().isNotEmpty)
+        ? resolvePlaybackUri(baseUrl, rawHls)
+        : null;
+    return LiveStreamTokenModel(
+      token: payload['token'] as String? ?? '',
+      streamKey: payload['stream_key'] as String? ?? '',
+      webrtcUrl: payload['webrtc_url'] as String?,
+      hlsUrl: rawHls,
+      hlsUri: parsedHls,
+      expiresIn: (payload['expires_in'] as num?)?.toInt() ?? 300,
+      liveConfigured: payload['live_configured'] as bool? ?? false,
+    );
+  }
+
   Future<VideoEventModel> reviewEvent({
     required String eventId,
     required String decision,

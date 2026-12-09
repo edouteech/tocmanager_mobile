@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { Magasin, UserBrief } from '../../types';
 import { Modal } from '../../components/common/Modal';
+import { UserAccessOptions } from './UserAccessOptions';
 
 export interface UserFormPayload {
   username: string;
@@ -11,6 +12,7 @@ export interface UserFormPayload {
   role: 'store_admin' | 'manager' | 'cashier';
   pin?: string | null;
   assigned_magasin_ids: string[];
+  can_view_surveillance_live?: boolean;
 }
 
 interface UserFormModalProps {
@@ -45,6 +47,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
   const [role, setRole] = useState<'store_admin' | 'manager' | 'cashier'>('cashier');
   const [pin, setPin] = useState('');
   const [assignedMagasins, setAssignedMagasins] = useState<string[]>([]);
+  const [canViewLive, setCanViewLive] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -62,6 +65,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
       setRole(normalized);
       setPin('');
       setAssignedMagasins(editingUser.assigned_magasin_ids || []);
+      setCanViewLive((editingUser.permissions || []).includes('surveillance.live'));
     } else {
       setUsername('');
       setFullName('');
@@ -70,6 +74,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
       setRole('cashier');
       setPin('');
       setAssignedMagasins([]);
+      setCanViewLive(false);
     }
   }, [isOpen, editingUser]);
 
@@ -102,6 +107,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
       role,
       pin: pin || undefined,
       assigned_magasin_ids: assignedMagasins,
+      can_view_surveillance_live: role === 'manager' ? canViewLive : undefined,
     });
   };
 
@@ -221,29 +227,15 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
           </div>
         )}
 
-        <div>
-          <label className={INPUT_LABEL}>Magasins Assignés (Points de Vente)</label>
-          <div className="space-y-2 p-3 bg-[#F0F9FE] dark:bg-dark-700 rounded-xl border border-[#E8EFF5] dark:border-dark-600">
-            {magasins.map((m) => (
-              <label key={m.id} className="flex items-center gap-2 text-xs cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={assignedMagasins.includes(m.id)}
-                  onChange={() => toggleMagasinAssign(m.id)}
-                  className="rounded text-[#29ABE2]"
-                />
-                <span className="font-medium text-[#1C2B3A] dark:text-slate-200">{m.name}</span>
-                {m.is_warehouse && <span className="text-[10px] text-[#5A7184]">(Dépôt)</span>}
-              </label>
-            ))}
-            {magasins.length === 0 && (
-              <span className="text-xs text-[#5A7184]">Aucun magasin configuré.</span>
-            )}
-          </div>
-          <span className="text-[11px] text-[#5A7184] mt-1 block">
-            Si aucun magasin n'est coché, l'utilisateur aura accès à tous les magasins.
-          </span>
-        </div>
+        <UserAccessOptions
+          role={role}
+          isOwnerTarget={isOwnerTarget}
+          magasins={magasins}
+          assignedMagasins={assignedMagasins}
+          onToggleMagasin={toggleMagasinAssign}
+          canViewLive={canViewLive}
+          onChangeCanViewLive={setCanViewLive}
+        />
       </form>
     </Modal>
   );

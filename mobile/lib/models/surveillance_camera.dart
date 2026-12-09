@@ -93,3 +93,23 @@ class ClipPlaybackTokenModel {
     required this.expiresIn,
   });
 }
+
+class LiveStreamTokenModel {
+  final String token;
+  final String streamKey;
+  final String? webrtcUrl;
+  final String? hlsUrl;
+  final Uri? hlsUri;
+  final int expiresIn;
+  final bool liveConfigured;
+
+  const LiveStreamTokenModel({
+    required this.token,
+    required this.streamKey,
+    this.webrtcUrl,
+    this.hlsUrl,
+    this.hlsUri,
+    required this.expiresIn,
+    required this.liveConfigured,
+  });
+}

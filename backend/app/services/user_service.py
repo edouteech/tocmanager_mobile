@@ -2,7 +2,11 @@ from typing import Any, Dict, List, Optional, Tuple
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.core.permissions import get_permissions_for_role, normalize_tenant_role
+from app.core.permissions import (
+    get_permissions_for_role,
+    normalize_tenant_role,
+    resolve_user_permissions,
+)
 from app.core.security import get_password_hash, hash_pin
 from app.models import AuditLog, BoutiqueUserMembership, Magasin, User
 from app.schemas.users import UserCreate, UserUpdate
@@ -100,7 +104,10 @@ def create_boutique_user(db: Session, ctx: TenantContext, data: UserCreate) -> D
     valid_magasins = _validate_assigned_magasins(
         db, ctx.boutique.id, data.assigned_magasin_ids
     )
-    perms = get_permissions_for_role(data.role)
+    perms = resolve_user_permissions(
+        data.role,
+        can_view_surveillance_live=data.can_view_surveillance_live,
+    )
 
     new_user = User(
         username=username,
@@ -171,8 +178,14 @@ def update_boutique_user(
         user.pin_locked_until = None
     if data.role is not None:
         user.role = data.role
-        user.permissions = get_permissions_for_role(data.role)
         membership.role = data.role
+    if data.role is not None or data.can_view_surveillance_live is not None:
+        target_role = data.role if data.role is not None else (membership.role or user.role)
+        user.permissions = resolve_user_permissions(
+            target_role,
+            current_permissions=user.permissions,
+            can_view_surveillance_live=data.can_view_surveillance_live,
+        )
     if data.assigned_magasin_ids is not None:
         membership.assigned_magasin_ids = _validate_assigned_magasins(
             db, ctx.boutique.id, data.assigned_magasin_ids

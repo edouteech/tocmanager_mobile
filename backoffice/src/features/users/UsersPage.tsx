@@ -94,6 +94,7 @@ export const UsersPage: React.FC = () => {
           password: payload.password,
           pin: payload.pin,
           assigned_magasin_ids: payload.assigned_magasin_ids,
+          can_view_surveillance_live: payload.can_view_surveillance_live,
         },
       });
     } else {
@@ -105,6 +106,7 @@ export const UsersPage: React.FC = () => {
         role: payload.role,
         pin: payload.pin || null,
         assigned_magasin_ids: payload.assigned_magasin_ids,
+        can_view_surveillance_live: payload.can_view_surveillance_live,
       });
     }
   };

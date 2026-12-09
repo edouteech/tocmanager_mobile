@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../models/surveillance_models.dart';
 import '../../providers/surveillance_provider.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_toast.dart';
 import 'fullscreen_video_screen.dart';
 
-class SurveillanceLiveTab extends StatelessWidget {
+class SurveillanceLiveTab extends StatefulWidget {
   final String? activeMagasinId;
   final VideoSurfaceBuilder? videoSurfaceBuilder;
 
@@ -13,6 +15,46 @@ class SurveillanceLiveTab extends StatelessWidget {
     this.activeMagasinId,
     this.videoSurfaceBuilder,
   });
+
+  @override
+  State<SurveillanceLiveTab> createState() => _SurveillanceLiveTabState();
+}
+
+class _SurveillanceLiveTabState extends State<SurveillanceLiveTab> {
+  String? _requestingCamId;
+
+  Future<void> _openLiveFullscreen(SurveillanceCamera cam) async {
+    if (_requestingCamId != null) return;
+    setState(() => _requestingCamId = cam.id);
+    try {
+      final token = await context.read<SurveillanceProvider>().requestLiveToken(cam.id);
+      if (!mounted) return;
+      if (!token.liveConfigured || token.hlsUri == null) {
+        AppToast.showWarning(
+          context,
+          'Relais Direct HLS MediaMTX non configuré sur le serveur.',
+        );
+        return;
+      }
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => FullscreenVideoScreen(
+            title: cam.name,
+            subtitle: '${cam.magasinName ?? 'Magasin'} - ${cam.locationLabel}',
+            playbackUri: token.hlsUri,
+            videoSurfaceBuilder: widget.videoSurfaceBuilder,
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      AppToast.showError(context, e.toString());
+    } finally {
+      if (mounted) {
+        setState(() => _requestingCamId = null);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -41,6 +83,7 @@ class SurveillanceLiveTab extends StatelessWidget {
       separatorBuilder: (_, idx) => const SizedBox(height: 12),
       itemBuilder: (context, idx) {
         final cam = provider.cameras[idx];
+        final isLoadingThis = _requestingCamId == cam.id;
         return Container(
           decoration: BoxDecoration(
             color: const Color(0xFF0F172A),
@@ -95,18 +138,14 @@ class SurveillanceLiveTab extends StatelessWidget {
                       ),
                     ),
                     TextButton.icon(
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => FullscreenVideoScreen(
-                              title: cam.name,
-                              subtitle: '${cam.magasinName ?? 'Magasin'} - ${cam.locationLabel}',
-                              videoSurfaceBuilder: videoSurfaceBuilder,
-                            ),
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.fullscreen_rounded, color: AppColors.primary, size: 18),
+                      onPressed: isLoadingThis ? null : () => _openLiveFullscreen(cam),
+                      icon: isLoadingThis
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
+                            )
+                          : const Icon(Icons.fullscreen_rounded, color: AppColors.primary, size: 18),
                       label: const Text('Plein écran', style: TextStyle(color: Colors.white, fontSize: 12)),
                     ),
                   ],

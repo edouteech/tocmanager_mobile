@@ -17,6 +17,10 @@ webrtcAllowOrigin: '*'
 api: yes
 apiAddress: :9997
 
+# Optionnel en production : activer l'authentification webhook vers FastAPI
+# authMethod: http
+# authHTTPAddress: http://backend:8000/api/v1/surveillance/live/mediamtx-auth
+
 paths:
   all_others:
     source: publisher

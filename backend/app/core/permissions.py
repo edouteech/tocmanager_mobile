@@ -29,6 +29,9 @@ ROLE_PERMISSIONS: Dict[str, List[str]] = {
 }
 
 
+OPTIONAL_MANAGER_PERMISSIONS = ("surveillance.live",)
+
+
 def normalize_tenant_role(role: Optional[str]) -> str:
     """Map legacy boutique roles ('admin', 'merchant') to canonical tenant roles."""
     if not role:
@@ -47,9 +50,31 @@ def get_permissions_for_role(
     if role == PLATFORM_ROLE_SUPERADMIN:
         return list(ROLE_PERMISSIONS[PLATFORM_ROLE_SUPERADMIN])
     normalized = normalize_tenant_role(role)
+    if normalized == "manager":
+        base = list(ROLE_PERMISSIONS["manager"])
+        if custom_permissions:
+            for opt in OPTIONAL_MANAGER_PERMISSIONS:
+                if opt in custom_permissions and opt not in base:
+                    base.append(opt)
+        return base
     if normalized in ROLE_PERMISSIONS:
         return list(ROLE_PERMISSIONS[normalized])
     return list(custom_permissions or [])
+
+
+def resolve_user_permissions(
+    role: Optional[str],
+    current_permissions: Optional[List[str]] = None,
+    can_view_surveillance_live: Optional[bool] = None,
+) -> List[str]:
+    """Build persisted permissions for a role, toggling optional manager live access safely."""
+    perms = get_permissions_for_role(role, current_permissions)
+    normalized = normalize_tenant_role(role)
+    if normalized == "manager" and can_view_surveillance_live is not None:
+        perms = [p for p in perms if p != "surveillance.live"]
+        if can_view_surveillance_live:
+            perms.append("surveillance.live")
+    return perms
 
 
 def has_surveillance_live_access(
