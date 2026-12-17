@@ -107,6 +107,11 @@ export const VideoEventDetailDrawer: React.FC<VideoEventDetailDrawerProps> = ({
                 {event.uniform_detected ? 'Uniforme détecté' : 'Sans uniforme'}
               </span>
             )}
+            {(event.detected_employee_names || []).map((empName) => (
+              <span key={empName} className="badge-toc-primary">
+                Employé : {empName}
+              </span>
+            ))}
           </div>
 
           <div className="rounded-2xl border border-[#E8EFF5] dark:border-dark-600 bg-white dark:bg-dark-800 p-4 space-y-2.5 text-xs">

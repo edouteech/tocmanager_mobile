@@ -1,7 +1,9 @@
 from sqlalchemy import (
     Column,
     DateTime,
+    Float,
     ForeignKey,
+    Index,
     JSON,
     String,
 )
@@ -26,6 +28,31 @@ class UniformReference(Base):
     embedding_json = Column(JSON, nullable=False, default=list)
     model_name = Column(String(80), nullable=False)
     created_by_user_id = Column(
+        String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class EmployeeFaceReference(Base):
+    """Employee facial vector embedding (no raw photo retained) scoped per boutique."""
+
+    __tablename__ = "employee_face_references"
+    __table_args__ = (
+        Index("ix_emp_face_refs_btq_user", "boutique_id", "user_id"),
+    )
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    boutique_id = Column(
+        String(36), ForeignKey("boutiques.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id = Column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    embedding_json = Column(JSON, nullable=False, default=list)
+    model_name = Column(String(80), nullable=False)
+    quality_score = Column(Float, nullable=False, default=1.0)
+    consent_recorded_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    consent_recorded_by_user_id = Column(
         String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)

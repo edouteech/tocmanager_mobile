@@ -58,6 +58,8 @@ export interface VideoEvent {
   alert_offset_seconds?: number | null;
   uniform_detected?: boolean | null;
   uniform_confidence?: number | null;
+  detected_employee_ids?: string[] | null;
+  detected_employee_names?: string[] | null;
   ai_summary?: string | null;
   ai_confidence?: number | null;
   ai_category?: string | null;
@@ -110,6 +112,23 @@ export interface UniformMatchResult {
   matched_label?: string | null;
   skipped_no_refs: boolean;
   model_name?: string | null;
+}
+
+export interface FaceRecognitionConfig {
+  enabled: boolean;
+  provider: string;
+  threshold: number;
+}
+
+export interface EmployeeFaceReference {
+  id: string;
+  boutique_id: string;
+  user_id: string;
+  employee_name?: string | null;
+  model_name: string;
+  quality_score: number;
+  consent_recorded_at: string;
+  created_at: string;
 }
 
 export interface VideoRecording {
