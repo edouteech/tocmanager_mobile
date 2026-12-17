@@ -1,0 +1,77 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: tocmanager_ollama
+    restart: unless-stopped
+    environment:
+      - OLLAMA_NUM_PARALLEL=1
+      - OLLAMA_MAX_LOADED_MODELS=1
+      - OLLAMA_KEEP_ALIVE=${OLLAMA_KEEP_ALIVE:-5m}
+    volumes:
+      - tocmanager_ollama_models:/root/.ollama
+    networks:
+      - default
+      - tocmanager_ai_net
+    mem_limit: ${OLLAMA_MEM_LIMIT:-4g}
+    cpus: ${OLLAMA_CPUS:-2.0}
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  ollama-init:
+    image: ollama/ollama:latest
+    container_name: tocmanager_ollama_init
+    restart: "no"
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+      - OLLAMA_VLM_MODEL=${OLLAMA_VLM_MODEL:-qwen2.5vl:3b}
+    networks:
+      - default
+      - tocmanager_ai_net
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["ollama pull \"${OLLAMA_VLM_MODEL:-qwen2.5vl:3b}\""]
+
+  surveillance-ai:
+    build:
+      context: ./services/surveillance_ai
+      dockerfile: Dockerfile
+    container_name: tocmanager_surveillance_ai
+    restart: unless-stopped
+    environment:
+      - FACE_MODEL_PACK=${FACE_MODEL_PACK:-buffalo_s}
+      - FACE_DET_SIZE=${FACE_DET_SIZE:-640}
+      - INSIGHTFACE_HOME=/models/insightface
+      - UNIFORM_ONNX_MODEL_PATH=${UNIFORM_ONNX_MODEL_PATH:-}
+      - OMP_NUM_THREADS=${SURVEILLANCE_AI_THREADS:-2}
+      - ORT_INTRA_OP_NUM_THREADS=${SURVEILLANCE_AI_THREADS:-2}
+    volumes:
+      - tocmanager_surveillance_ai_models:/models
+    networks:
+      - default
+      - tocmanager_ai_net
+    mem_limit: ${SURVEILLANCE_AI_MEM_LIMIT:-2g}
+    cpus: ${SURVEILLANCE_AI_CPUS:-2.0}
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8090/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+networks:
+  default:
+    driver: bridge
+  tocmanager_ai_net:
+    driver: bridge
+
+volumes:
+  tocmanager_ollama_models:
+    driver: local
+  tocmanager_surveillance_ai_models:
+    driver: local
