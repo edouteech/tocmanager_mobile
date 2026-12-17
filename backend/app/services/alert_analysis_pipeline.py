@@ -144,6 +144,12 @@ def _extract_event_frames(
     )
 
 
+def _set_ai_status(ev: VideoEvent, status: str) -> None:
+    meta = dict(ev.metadata_json or {})
+    meta["ai_status"] = status
+    ev.metadata_json = meta
+
+
 def analyze_video_event_pipeline(
     event_id: str,
     boutique_id: str,
@@ -178,15 +184,24 @@ def analyze_video_event_pipeline(
         frames = _extract_event_frames(db, ev, mp4_bytes, playback_mode, rec_id, frame_extractor) if wants_frames else []
 
         outcome = run_pre_vlm_recognition(db, ev, frames, uniform_embedder=uniform_embedder, face_backend=face_backend)
-        db.commit()
-        if outcome.suppressed or not settings.SURVEILLANCE_VLM_ENABLED or active_provider is None:
+        if outcome.suppressed:
+            _set_ai_status(ev, "completed")
+            db.commit()
             return None
+        if not settings.SURVEILLANCE_VLM_ENABLED or active_provider is None:
+            db.commit()
+            return None
+
+        _set_ai_status(ev, "processing")
+        db.commit()
 
         max_bytes = max(1, int(settings.SURVEILLANCE_VLM_MAX_MB)) * 1024 * 1024
         use_frames = hasattr(active_provider, "analyze_frames") and len(frames) > 0
         payload_bytes = sum(len(f) for f in frames) if use_frames else len(mp4_bytes)
         if payload_bytes == 0 or payload_bytes > max_bytes:
             logger.warning("VLM analysis skipped for event=%s: payload empty or exceeds %s MB.", event_id, settings.SURVEILLANCE_VLM_MAX_MB)
+            _set_ai_status(ev, "failed")
+            db.commit()
             return None
 
         prompt = build_pos_prompt(ev.event_type, ev.metadata_json or {}, recognition_context=outcome.recognition_context)
@@ -200,14 +215,19 @@ def analyze_video_event_pipeline(
                 )
         except Exception as vlm_exc:
             logger.warning("VLM inference failed for event=%s (pre-analysis preserved): %s", event_id, vlm_exc)
+            _set_ai_status(ev, "failed")
+            db.commit()
             return None
         result = parse_vlm_response(raw_reply)
         if result is None:
+            _set_ai_status(ev, "failed")
+            db.commit()
             return None
 
         ev.ai_summary = result.summary
         ev.ai_confidence = result.confidence
         ev.ai_category = result.category
+        _set_ai_status(ev, "completed")
         db.commit()
         return result
     except Exception as exc:

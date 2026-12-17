@@ -178,7 +178,10 @@ export const AlertsCenterTab: React.FC<AlertsCenterTabProps> = ({ cameras }) => 
                       </td>
                       <td className={tableClasses.td}>
                         <div className="text-xs text-[#1C2B3A] dark:text-slate-200 max-w-[220px] truncate">
-                          {ev.ai_summary || formatClipStatusShort(ev.clip_status)}
+                          {ev.ai_summary
+                            || (ev.metadata_json?.ai_status === 'processing'
+                              ? 'Analyse IA en cours...'
+                              : formatClipStatusShort(ev.clip_status))}
                         </div>
                         {conf && (
                           <div className="text-[10px] font-mono text-[#5A7184] dark:text-slate-400">

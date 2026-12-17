@@ -1,8 +1,10 @@
 import base64
+import io
 import json
 from typing import Optional, Protocol, Sequence
 
 import httpx
+from PIL import Image
 
 from app.core.config import settings
 from app.services.video_frame_extractor import (
@@ -95,6 +97,23 @@ def _extract_default_frames(mp4_bytes: bytes) -> list[bytes]:
     return frames
 
 
+def _resize_frame_for_vlm(raw_bytes: bytes, max_dim: int) -> bytes:
+    """Downscale a JPEG/PNG frame so its longest edge is <= max_dim for faster CPU decoding."""
+    if not raw_bytes or max_dim <= 0:
+        return raw_bytes
+    try:
+        with Image.open(io.BytesIO(raw_bytes)) as img:
+            if max(img.width, img.height) <= max_dim:
+                return raw_bytes
+            rgb = img.convert("RGB")
+            rgb.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
+            buf = io.BytesIO()
+            rgb.save(buf, format="JPEG", quality=85)
+            return buf.getvalue()
+    except Exception:
+        return raw_bytes
+
+
 class OllamaVlmProvider:
     """Local CPU Ollama provider (/api/chat) consuming resized JPEG frames."""
 
@@ -109,7 +128,13 @@ class OllamaVlmProvider:
         self._client = client
 
     def analyze_frames(self, frames: Sequence[bytes], prompt: str, timeout_s: int) -> str:
-        images = [base64.b64encode(f).decode("ascii") for f in frames if f]
+        max_dim = int(settings.SURVEILLANCE_VLM_MAX_IMAGE_DIM)
+        num_predict = max(32, int(settings.SURVEILLANCE_VLM_NUM_PREDICT))
+        images = [
+            base64.b64encode(_resize_frame_for_vlm(f, max_dim)).decode("ascii")
+            for f in frames
+            if f
+        ]
         if not images:
             return ""
         payload = {
@@ -117,7 +142,7 @@ class OllamaVlmProvider:
             "messages": [{"role": "user", "content": prompt, "images": images}],
             "stream": False,
             "format": "json",
-            "options": {"temperature": 0.1},
+            "options": {"temperature": 0.1, "num_predict": num_predict},
         }
         if self._client is not None:
             resp = self._client.post(f"{self.base_url}/api/chat", json=payload, timeout=float(timeout_s))
