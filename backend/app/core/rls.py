@@ -28,6 +28,7 @@ TENANT_RLS_TABLES = (
     "clip_requests",
     "video_recordings",
     "uniform_references",
+    "employee_face_references",
 )
 
 

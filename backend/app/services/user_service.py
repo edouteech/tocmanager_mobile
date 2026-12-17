@@ -12,6 +12,7 @@ from app.models import AuditLog, BoutiqueUserMembership, Magasin, User
 from app.schemas.users import UserCreate, UserUpdate
 from app.services.auth_service import revoke_all_user_tokens
 from app.services.entitlements import check_quota_limit
+from app.services.face_recognition_service import purge_employee_faces_for_user
 from app.services.tenant_context_service import TenantContext
 
 
@@ -224,6 +225,7 @@ def delete_boutique_user(db: Session, ctx: TenantContext, user_id: str) -> Dict[
 
     username = user.username
     revoke_all_user_tokens(db, user.id)
+    purge_employee_faces_for_user(db, ctx.boutique.id, user.id)
     db.delete(membership)
     db.flush()
 

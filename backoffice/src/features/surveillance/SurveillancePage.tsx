@@ -8,6 +8,7 @@ import { AlertsCenterTab } from './AlertsCenterTab';
 import { CameraFormModal, CameraFormPayload } from './CameraFormModal';
 import { CamerasTable } from './CamerasTable';
 import { EdgeNodesSection } from './EdgeNodesSection';
+import { EmployeeFacesSection } from './EmployeeFacesSection';
 import { LiveCamerasTab } from './LiveCamerasTab';
 import { UniformReferencesSection } from './UniformReferencesSection';
 import { useSurveillanceCameras } from './useSurveillanceCameras';
@@ -141,6 +142,7 @@ export const SurveillancePage: React.FC = () => {
       ) : activeTab === 'recognition' ? (
         <div className="space-y-6">
           <UniformReferencesSection canManage={canManageNodes} />
+          <EmployeeFacesSection canManage={canManageNodes} />
         </div>
       ) : activeTab === 'alerts' || (activeTab === 'live' && !canViewLive) ? (
         <AlertsCenterTab cameras={cameras} />

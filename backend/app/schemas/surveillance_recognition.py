@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Literal, Optional
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel
 
@@ -25,3 +25,38 @@ class UniformMatchResultOut(BaseModel):
     matched_label: Optional[str] = None
     skipped_no_refs: bool = False
     model_name: Optional[str] = None
+
+
+class FaceConfigOut(BaseModel):
+    enabled: bool
+    provider: str
+    threshold: float
+
+
+class FaceConfigUpdate(BaseModel):
+    enabled: bool
+
+
+class EmployeeFaceRefOut(UtcSchema):
+    id: str
+    boutique_id: str
+    user_id: str
+    employee_name: Optional[str] = None
+    model_name: str
+    quality_score: float
+    consent_recorded_at: datetime
+    created_at: datetime
+
+
+class RecognizedEmployeeOut(BaseModel):
+    user_id: str
+    name: str
+    confidence: float
+
+
+class FaceMatchSummaryOut(BaseModel):
+    enabled: bool
+    total_faces_detected: int = 0
+    recognized_employees: List[RecognizedEmployeeOut] = []
+    unknown_faces_count: int = 0
+

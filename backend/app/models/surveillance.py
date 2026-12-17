@@ -124,6 +124,8 @@ class VideoEvent(Base):
     alert_offset_seconds = Column(Float, nullable=True)
     uniform_detected = Column(Boolean, nullable=True)
     uniform_confidence = Column(Float, nullable=True)
+    detected_employee_ids = Column(JSON, nullable=True)
+    detected_employee_names = Column(JSON, nullable=True)
     ai_summary = Column(Text, nullable=True)
     ai_confidence = Column(Integer, nullable=True)
     ai_category = Column(String(50), nullable=True)
