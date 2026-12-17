@@ -51,6 +51,7 @@ def test_rtsp_segment_recorder_lifecycle_add_crash_and_remove(tmp_path):
     assert "-rtsp_transport" in cmd_caisse and "tcp" in cmd_caisse
     assert "rtsp://mediamtx:8554/cam-caisse" in cmd_caisse
     assert "-segment_time" in cmd_caisse and "60" in cmd_caisse
+    assert "movflags=frag_keyframe+empty_moov+default_base_moof" in cmd_caisse
     assert (tmp_path / "cam-caisse").is_dir()
 
     # 2. Steady state: both running -> 0 restarts

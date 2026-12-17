@@ -48,8 +48,10 @@ async def post_edge_recording_upload(
         finalize=finalize,
     )
     linked_ids = res.get("linked_event_ids") or []
-    if linked_ids and should_schedule_event_analysis(db, node.boutique_id):
-        for ev_id in linked_ids:
+    pending_ids = res.get("pending_analysis_event_ids") or []
+    to_analyze = list(dict.fromkeys([*linked_ids, *pending_ids]))
+    if to_analyze and should_schedule_event_analysis(db, node.boutique_id):
+        for ev_id in to_analyze:
             background_tasks.add_task(analyze_video_event_pipeline, ev_id, node.boutique_id)
     return res
 
