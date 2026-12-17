@@ -197,7 +197,7 @@ export const VideoEventDetailDrawer: React.FC<VideoEventDetailDrawerProps> = ({
             )}
           </div>
 
-          {(event.ai_summary || confidenceLabel || event.ai_category) && (
+          {(event.ai_summary || confidenceLabel || event.ai_category || event.metadata_json?.ai_status === 'processing' || event.metadata_json?.ai_status === 'failed') && (
             <div className="rounded-2xl border border-[#BCE3FA] dark:border-[#29ABE2]/30 bg-[#F0F9FE] dark:bg-[#29ABE2]/10 p-4 space-y-2 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 font-bold text-[#1C2B3A] dark:text-white">
@@ -207,17 +207,28 @@ export const VideoEventDetailDrawer: React.FC<VideoEventDetailDrawerProps> = ({
                 {confidenceLabel && (
                   <span className="badge-toc-primary font-mono">Confiance {confidenceLabel}</span>
                 )}
+                {!event.ai_summary && event.metadata_json?.ai_status === 'processing' && (
+                  <span className="badge-toc-primary animate-pulse">En cours...</span>
+                )}
               </div>
               {event.ai_category && (
                 <div className="text-[11px] font-semibold text-[#5A7184] dark:text-slate-300">
                   Catégorie : {event.ai_category}
                 </div>
               )}
-              {event.ai_summary && (
+              {event.ai_summary ? (
                 <p className="text-[#1C2B3A] dark:text-slate-200 leading-relaxed">
                   {event.ai_summary}
                 </p>
-              )}
+              ) : event.metadata_json?.ai_status === 'processing' ? (
+                <p className="text-[#5A7184] dark:text-slate-300 leading-relaxed">
+                  Analyse IA en cours... Le résumé apparaîtra automatiquement dès la fin du traitement.
+                </p>
+              ) : event.metadata_json?.ai_status === 'failed' ? (
+                <p className="text-[#5A7184] dark:text-slate-400 leading-relaxed">
+                  L'analyse IA textuelle n'a pas pu aboutir pour cet événement.
+                </p>
+              ) : null}
             </div>
           )}
 
