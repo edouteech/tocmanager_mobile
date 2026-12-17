@@ -797,3 +797,22 @@ Chaque brique du module surveillance dispose d'une couverture dédiée :
 - **`TOC-065` — Reconnaissance faciale locale optionnelle (RGPD)** : activable par boutique (désactivée par défaut), stockage exclusif des embeddings vectoriels (`EmployeeFaceReference`), identification multi-visages et purge immédiate à la suppression d'un employé.
 - **`TOC-063` — Pipeline unifié pré-VLM + VLM local CPU** : `alert_analysis_pipeline.py` extrait 1 à 3 frames redimensionnées autour du timestamp (`video_frame_extractor.py`), exécute TOC-064 et TOC-065 avant le VLM (économie CPU si l'alerte est filtrée par une règle de zone), puis enrichit le prompt du VLM local (`local_ollama` / `local_openai`, sérialisé via `SURVEILLANCE_VLM_CONCURRENCY=1`).
 
+### 15.1 Déploiement Stack IA Locale CPU (`TOC-066`)
+
+Pour activer en production CPU (Docker Compose / Coolify) la détection multi-visages (`InsightFace` `buffalo_s`), la reconnaissance d'uniformes (`ONNX` / repli HSV) et l'analyse VLM locale (`Ollama` `qwen2.5vl:3b`), utiliser le fichier [`docker-compose.surveillance-ai.yml`](../docker-compose.surveillance-ai.yml) en complément de [`docker-compose.yml`](../docker-compose.yml) :
+
+1. **Conteneurs embarqués (`docker-compose.surveillance-ai.yml`)** :
+   - `ollama` (`ollama/ollama:latest`, volume `tocmanager_ollama_models`, `OLLAMA_NUM_PARALLEL=1`, limites CPU/RAM configurables).
+   - `ollama-init` : télécharge automatiquement `${OLLAMA_VLM_MODEL:-qwen2.5vl:3b}` une fois `ollama` sain.
+   - `surveillance-ai` (`./services/surveillance_ai/Dockerfile`, volume `tocmanager_surveillance_ai_models`, FastAPI `:8090` avec `GET /health`, `POST /faces/embed`, `POST /uniforms/embed`).
+   - `ffmpeg` est installé dans `backend/Dockerfile` pour l'extraction de frames vidéo côté serveur.
+   - **Isolation réseau** : aucun port hôte (`ports:`) n'est exposé par `ollama` ni `surveillance-ai` ; la communication s'effectue uniquement sur le réseau Docker interne.
+2. **Variables d'environnement backend** :
+   - `SURVEILLANCE_VLM_ENABLED=true`, `SURVEILLANCE_VLM_PROVIDER=local_ollama`, `SURVEILLANCE_VLM_BASE_URL=http://ollama:11434`, `SURVEILLANCE_VLM_MODEL=qwen2.5vl:3b`
+   - `SURVEILLANCE_FACE_PROVIDER=http`, `SURVEILLANCE_FACE_HTTP_URL=http://surveillance-ai:8090`
+   - `SURVEILLANCE_UNIFORM_MODEL_PROVIDER=http`, `SURVEILLANCE_UNIFORM_HTTP_URL=http://surveillance-ai:8090`
+3. **Démarrage combiné Docker Compose / Coolify** :
+   - En overlay Compose : `docker compose -f docker-compose.yml -f docker-compose.surveillance-ai.yml up -d --build`
+   - Sur Coolify : déployer `docker-compose.surveillance-ai.yml` dans le même réseau Docker interne que `backend` (ou monter un modèle `.onnx` d'uniforme dans `/models/uniforms/` via `UNIFORM_ONNX_MODEL_PATH`).
+
+

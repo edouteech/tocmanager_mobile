@@ -1,9 +1,11 @@
+import base64
 import importlib
 from io import BytesIO
 import math
 from pathlib import Path
 from typing import List, Optional, Protocol, Sequence
 
+import httpx
 from PIL import Image, ImageOps
 
 from app.core.config import settings
@@ -106,6 +108,41 @@ class OnnxUniformEmbedder:
         return l2_normalize(out.reshape(-1).tolist())
 
 
+class HttpUniformEmbedder:
+    """HTTP microservice uniform embedder (e.g. surveillance-ai ONNX CPU container)."""
+
+    def __init__(
+        self,
+        base_url: str,
+        timeout_s: float = 15.0,
+        client: Optional[httpx.Client] = None,
+    ) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.timeout_s = max(1.0, float(timeout_s))
+        self._client = client
+        self.model_name = "http-local-uniform"
+
+    def extract_embedding(self, image_bytes: bytes) -> List[float]:
+        payload = {"image_base64": base64.b64encode(image_bytes).decode("ascii")}
+        endpoint = f"{self.base_url}/uniforms/embed"
+        if self._client is not None:
+            resp = self._client.post(endpoint, json=payload, timeout=self.timeout_s)
+        else:
+            resp = httpx.post(endpoint, json=payload, timeout=self.timeout_s)
+        resp.raise_for_status()
+        data = resp.json()
+        raw = data.get("embedding")
+        if not isinstance(raw, list) or not raw:
+            raise ValueError("Empty uniform embedding returned by HTTP service.")
+        normalized = l2_normalize([float(v) for v in raw])
+        if all(abs(v) <= 1e-12 for v in normalized):
+            raise ValueError("Empty uniform embedding returned by HTTP service.")
+        remote_model = data.get("model_name")
+        if isinstance(remote_model, str) and remote_model.strip():
+            self.model_name = remote_model.strip()
+        return normalized
+
+
 _CACHED_KEY: Optional[str] = None
 _CACHED_EMBEDDER: Optional[UniformEmbedder] = None
 
@@ -114,12 +151,16 @@ def get_uniform_embedder() -> UniformEmbedder:
     global _CACHED_KEY, _CACHED_EMBEDDER
     provider = (settings.SURVEILLANCE_UNIFORM_MODEL_PROVIDER or "pillow_hsv").strip().lower()
     onnx_path = (settings.SURVEILLANCE_UNIFORM_ONNX_MODEL_PATH or "").strip()
-    cache_key = f"{provider}:{onnx_path}"
+    http_url = (settings.SURVEILLANCE_UNIFORM_HTTP_URL or "").strip()
+    timeout_s = float(settings.SURVEILLANCE_UNIFORM_TIMEOUT_S or 15.0)
+    cache_key = f"{provider}:{onnx_path}:{http_url}:{timeout_s}"
     if _CACHED_EMBEDDER is not None and _CACHED_KEY == cache_key:
         return _CACHED_EMBEDDER
 
     if provider == "onnx" and onnx_path:
         embedder: UniformEmbedder = OnnxUniformEmbedder(onnx_path)
+    elif provider == "http" and http_url:
+        embedder = HttpUniformEmbedder(http_url, timeout_s=timeout_s)
     else:
         embedder = PillowTorsoUniformEmbedder()
     _CACHED_KEY = cache_key

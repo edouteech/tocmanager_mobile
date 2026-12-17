@@ -7,8 +7,8 @@ ENV PYTHONUNBUFFERED=1 \
     PORT=8000 \
     ENVIRONMENT=production
 
-# Install curl for healthcheck and postgresql client utilities
-RUN apt-get update && apt-get install -y --no-install-recommends curl \
+# Install curl for healthcheck and ffmpeg for video frame extraction
+RUN apt-get update && apt-get install -y --no-install-recommends curl ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
 # Install dependencies
