@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Bell, Cctv, Plus, Radio, Video } from 'lucide-react';
+import { Bell, Cctv, Plus, Radio, ScanFace, Video } from 'lucide-react';
 import { Camera, EdgeNodeCreated } from '../../types';
 import { useAuthStore } from '../../stores/authStore';
 import { useTenantStore } from '../../stores/tenantStore';
@@ -9,9 +9,10 @@ import { CameraFormModal, CameraFormPayload } from './CameraFormModal';
 import { CamerasTable } from './CamerasTable';
 import { EdgeNodesSection } from './EdgeNodesSection';
 import { LiveCamerasTab } from './LiveCamerasTab';
+import { UniformReferencesSection } from './UniformReferencesSection';
 import { useSurveillanceCameras } from './useSurveillanceCameras';
 
-type SurveillanceTab = 'alerts' | 'cameras' | 'live';
+type SurveillanceTab = 'alerts' | 'cameras' | 'live' | 'recognition';
 
 export const SurveillancePage: React.FC = () => {
   const user = useAuthStore((s) => s.user);
@@ -106,6 +107,18 @@ export const SurveillancePage: React.FC = () => {
             <Cctv className="w-3.5 h-3.5" />
             <span>Caméras & Boîtiers</span>
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('recognition')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+              activeTab === 'recognition'
+                ? 'bg-[#29ABE2] text-white shadow-sm'
+                : 'text-[#5A7184] dark:text-slate-300 hover:text-[#1C2B3A]'
+            }`}
+          >
+            <ScanFace className="w-3.5 h-3.5" />
+            <span>Reconnaissance IA</span>
+          </button>
           {canViewLive && (
             <button
               type="button"
@@ -125,6 +138,10 @@ export const SurveillancePage: React.FC = () => {
 
       {activeTab === 'live' && canViewLive ? (
         <LiveCamerasTab cameras={cameras} />
+      ) : activeTab === 'recognition' ? (
+        <div className="space-y-6">
+          <UniformReferencesSection canManage={canManageNodes} />
+        </div>
       ) : activeTab === 'alerts' || (activeTab === 'live' && !canViewLive) ? (
         <AlertsCenterTab cameras={cameras} />
       ) : (

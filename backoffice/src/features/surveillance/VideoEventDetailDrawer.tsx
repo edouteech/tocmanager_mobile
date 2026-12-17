@@ -102,6 +102,11 @@ export const VideoEventDetailDrawer: React.FC<VideoEventDetailDrawerProps> = ({
             {reviewMeta && <span className={reviewMeta.badgeClass}>{reviewMeta.label}</span>}
             {severityMeta && <span className={severityMeta.badgeClass}>{severityMeta.label}</span>}
             <span className="badge-toc-primary">{formatEventType(event.event_type)}</span>
+            {event.uniform_detected !== null && event.uniform_detected !== undefined && (
+              <span className={event.uniform_detected ? 'badge-toc-success' : 'badge-toc-warning'}>
+                {event.uniform_detected ? 'Uniforme détecté' : 'Sans uniforme'}
+              </span>
+            )}
           </div>
 
           <div className="rounded-2xl border border-[#E8EFF5] dark:border-dark-600 bg-white dark:bg-dark-800 p-4 space-y-2.5 text-xs">

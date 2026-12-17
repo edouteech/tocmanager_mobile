@@ -56,6 +56,8 @@ export interface VideoEvent {
   recording_id?: string | null;
   alert_timestamp?: string | null;
   alert_offset_seconds?: number | null;
+  uniform_detected?: boolean | null;
+  uniform_confidence?: number | null;
   ai_summary?: string | null;
   ai_confidence?: number | null;
   ai_category?: string | null;
@@ -87,6 +89,27 @@ export interface ClipPlaybackToken {
   seek_offset_seconds?: number | null;
   recording_id?: string | null;
   playback_mode?: 'clip' | 'recording' | string;
+}
+
+export type UniformAngle = 'front' | 'back' | 'side_left' | 'side_right' | 'other';
+
+export interface UniformReference {
+  id: string;
+  boutique_id: string;
+  label: string;
+  angle: UniformAngle | string;
+  image_url: string;
+  model_name: string;
+  created_at: string;
+}
+
+export interface UniformMatchResult {
+  detected?: boolean | null;
+  confidence?: number | null;
+  matched_reference_id?: string | null;
+  matched_label?: string | null;
+  skipped_no_refs: boolean;
+  model_name?: string | null;
 }
 
 export interface VideoRecording {

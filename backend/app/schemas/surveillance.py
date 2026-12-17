@@ -118,6 +118,8 @@ class VideoEventOut(UtcSchema):
     recording_id: Optional[str] = None
     alert_timestamp: Optional[datetime] = None
     alert_offset_seconds: Optional[float] = None
+    uniform_detected: Optional[bool] = None
+    uniform_confidence: Optional[float] = None
     ai_summary: Optional[str] = None
     ai_confidence: Optional[int] = None
     ai_category: Optional[str] = None

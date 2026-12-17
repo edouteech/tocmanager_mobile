@@ -27,6 +27,7 @@ TENANT_RLS_TABLES = (
     "video_events",
     "clip_requests",
     "video_recordings",
+    "uniform_references",
 )
 
 
