@@ -13,6 +13,7 @@ from app.models import (
     Vente,
     VideoEvent,
 )
+from app.services.video_recording_service import link_event_to_recording
 
 logger = logging.getLogger(__name__)
 DEFAULT_DISCOUNT_THRESHOLD_PCT = 20.0
@@ -108,15 +109,16 @@ def _create_events_for_cameras(
             ev = VideoEvent(
                 boutique_id=boutique_id, magasin_id=cam.magasin_id, camera_id=cam.id,
                 source="pos_correlation", event_type=event_type, severity=severity,
-                started_at=w_start, ended_at=w_end, metadata_json=metadata,
+                started_at=w_start, ended_at=w_end, alert_timestamp=ts, metadata_json=metadata,
                 clip_status="requested", review_status="pending", **{ref_attr: ref_value},
             )
             db.add(ev)
             db.flush()
-            db.add(ClipRequest(
-                boutique_id=boutique_id, magasin_id=cam.magasin_id, camera_id=cam.id,
-                video_event_id=ev.id, window_start=w_start, window_end=w_end, status="pending",
-            ))
+            if not link_event_to_recording(db, ev):
+                db.add(ClipRequest(
+                    boutique_id=boutique_id, magasin_id=cam.magasin_id, camera_id=cam.id,
+                    video_event_id=ev.id, window_start=w_start, window_end=w_end, status="pending",
+                ))
             created += 1
     return created
 

@@ -29,12 +29,17 @@ class EdgeAgentConfig:
     event_cooldown_seconds: float = 30.0
     require_zones: bool = False
     mqtt_topic: str = "frigate/events"
+    recording_mode: str = "clips"
+    recording_segment_seconds: int = 300
+    recordings_dir: Path = Path("/recordings")
 
     @classmethod
     def from_env(cls) -> "EdgeAgentConfig":
         raw_labels = os.getenv("EDGE_ALLOWED_LABELS", "person")
         labels = tuple(lbl.strip() for lbl in raw_labels.split(",") if lbl.strip()) or ("person",)
         raw_topic = os.getenv("EDGE_MQTT_TOPIC", "frigate/events").strip()
+        raw_rec_mode = os.getenv("EDGE_RECORDING_MODE", "continuous").strip().lower()
+        rec_mode = raw_rec_mode if raw_rec_mode in ("continuous", "clips") else "continuous"
         return cls(
             api_url=os.getenv("TOCMANAGER_API_URL", "http://host.docker.internal:8000/api/v1").rstrip("/"),
             edge_token=os.getenv("EDGE_NODE_TOKEN", "").strip(),
@@ -52,4 +57,7 @@ class EdgeAgentConfig:
             event_cooldown_seconds=max(0.0, float(os.getenv("EDGE_EVENT_COOLDOWN_SECONDS", "30"))),
             require_zones=_parse_bool_env("EDGE_REQUIRE_ZONES", default=False),
             mqtt_topic=raw_topic or "frigate/events",
+            recording_mode=rec_mode,
+            recording_segment_seconds=max(10, int(os.getenv("EDGE_RECORDING_SEGMENT_SECONDS", "300"))),
+            recordings_dir=Path(os.getenv("RECORDINGS_DIR", "/recordings")),
         )

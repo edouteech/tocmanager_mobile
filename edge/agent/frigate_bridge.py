@@ -29,6 +29,7 @@ def translate_frigate_mqtt_event(
     allowed_labels: Tuple[str, ...] = ("person",),
     min_score: float = 0.6,
     require_zones: bool = False,
+    request_clip: bool = True,
 ) -> Optional[Dict[str, Any]]:
     """Convert a Frigate MQTT `frigate/events` payload into an EdgeEventIngestRequest dict."""
     try:
@@ -81,8 +82,9 @@ def translate_frigate_mqtt_event(
         "severity": severity,
         "started_at": started_at,
         "ended_at": ended_at,
+        "alert_timestamp": started_at,
         "external_event_id": event_id,
-        "request_clip": True,
+        "request_clip": bool(request_clip),
         "metadata_json": {
             "frigate_label": label,
             "frigate_score": round(score, 3),
@@ -105,6 +107,7 @@ class FrigateMqttListener:
         cooldown_seconds: float = 0.0,
         require_zones: bool = False,
         topic: str = "frigate/events",
+        request_clip: bool = True,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.host = host
@@ -114,6 +117,7 @@ class FrigateMqttListener:
         self.min_score = min_score
         self.cooldown_seconds = max(0.0, float(cooldown_seconds))
         self.require_zones = bool(require_zones)
+        self.request_clip = bool(request_clip)
         self.topic = (topic or "frigate/events").strip() or "frigate/events"
         self._clock = clock
         self._last_forwarded_at: Dict[str, float] = {}
@@ -126,6 +130,7 @@ class FrigateMqttListener:
             allowed_labels=self.allowed_labels,
             min_score=self.min_score,
             require_zones=self.require_zones,
+            request_clip=self.request_clip,
         )
         if not translated:
             return False

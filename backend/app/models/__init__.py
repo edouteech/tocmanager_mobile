@@ -19,6 +19,7 @@ from app.models.billing import PaymentProvider, SaasPaymentTransaction, SaasInvo
 from app.models.inventory import StockTransfer, StockTransferItem, StockMovement
 from app.models.cash import CashRegisterSession, ClientPayment, SupplierPayment
 from app.models.surveillance import Camera, ClipRequest, EdgeNode, VideoEvent
+from app.models.surveillance_recording import VideoRecording
 
 __all__ = [
     "generate_uuid",
@@ -58,4 +59,5 @@ __all__ = [
     "Camera",
     "VideoEvent",
     "ClipRequest",
+    "VideoRecording",
 ]

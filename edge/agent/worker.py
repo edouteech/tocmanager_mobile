@@ -5,6 +5,7 @@ from typing import Dict, Optional
 from edge.agent.api_client import TocManagerEdgeClient
 from edge.agent.clip_extractor import ClipExtractor
 from edge.agent.config import EdgeAgentConfig
+from edge.agent.continuous_recorder import ContinuousRecordingManager
 from edge.agent.frigate_bridge import FrigateMqttListener
 
 logger = logging.getLogger(__name__)
@@ -18,6 +19,7 @@ class EdgeAgentWorker:
         config: EdgeAgentConfig,
         api_client: Optional[TocManagerEdgeClient] = None,
         clip_extractor: Optional[ClipExtractor] = None,
+        continuous_recorder: Optional[ContinuousRecordingManager] = None,
     ) -> None:
         self.config = config
         self.api_client = api_client or TocManagerEdgeClient(
@@ -28,6 +30,10 @@ class EdgeAgentWorker:
             frigate_url=config.frigate_url,
             rtsp_base_url=config.rtsp_base_url,
             sample_videos_dir=config.sample_videos_dir,
+        )
+        self.continuous_recorder = continuous_recorder or ContinuousRecordingManager(
+            recordings_dir=config.recordings_dir,
+            segment_seconds=config.recording_segment_seconds,
         )
         self._clip_failure_counts: Dict[str, int] = {}
 
@@ -79,6 +85,11 @@ class EdgeAgentWorker:
                     logger.warning("Could not report clip failure for %s: %s", req_id, report_exc)
         return processed
 
+    def sync_recordings_once(self) -> int:
+        if self.config.recording_mode != "continuous":
+            return 0
+        return self.continuous_recorder.sync_once(self.api_client)
+
     def run_forever(self) -> None:
         mqtt_listener = FrigateMqttListener(
             host=self.config.mqtt_host,
@@ -89,6 +100,7 @@ class EdgeAgentWorker:
             cooldown_seconds=self.config.event_cooldown_seconds,
             require_zones=self.config.require_zones,
             topic=self.config.mqtt_topic,
+            request_clip=(self.config.recording_mode != "continuous"),
         )
         mqtt_listener.start()
         last_heartbeat = 0.0
@@ -102,6 +114,8 @@ class EdgeAgentWorker:
                         logger.warning("Heartbeat failed: %s", exc)
                     last_heartbeat = now
                 try:
+                    if self.config.recording_mode == "continuous":
+                        self.sync_recordings_once()
                     self.process_pending_clips_once()
                 except Exception as exc:
                     logger.warning("Clip poll loop error: %s", exc)

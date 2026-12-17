@@ -85,12 +85,18 @@ class ClipPlaybackTokenModel {
   final String playbackUrl;
   final Uri playbackUri;
   final int expiresIn;
+  final double? seekOffsetSeconds;
+  final String? recordingId;
+  final String playbackMode;
 
   const ClipPlaybackTokenModel({
     required this.token,
     required this.playbackUrl,
     required this.playbackUri,
     required this.expiresIn,
+    this.seekOffsetSeconds,
+    this.recordingId,
+    this.playbackMode = 'clip',
   });
 }
 

@@ -13,6 +13,7 @@ from app.schemas.surveillance import ClipPlaybackTokenOut, ClipRequestOut, Video
 from app.services.surveillance_event_service import serialize_video_event
 from app.services.surveillance_service import hash_edge_token
 from app.services.tenant_context_service import TenantContext
+from app.services.video_recording_service import resolve_event_playback_source
 from app.services.video_storage_service import store_video_clip
 
 
@@ -153,8 +154,10 @@ def create_clip_playback_token(
     )
     if not ev:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Événement vidéo introuvable.")
-    if ev.clip_status != "ready" or not ev.clip_storage_key:
+    resolved = resolve_event_playback_source(db, ev)
+    if not resolved:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Clip vidéo pas encore disponible.")
+    _, _, playback_mode, seek_offset, rec_id = resolved
 
     ttl = max(30, int(settings.SURVEILLANCE_CLIP_TOKEN_TTL_SECONDS))
     expire = datetime.now(timezone.utc) + timedelta(seconds=ttl)
@@ -186,6 +189,9 @@ def create_clip_playback_token(
         token=token,
         playback_url=f"{settings.API_V1_STR}/surveillance/events/{ev.id}/clip?token={token}",
         expires_in=ttl,
+        seek_offset_seconds=seek_offset,
+        recording_id=rec_id,
+        playback_mode=playback_mode,
     )
 
 

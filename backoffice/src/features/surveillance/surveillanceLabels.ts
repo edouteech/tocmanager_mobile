@@ -65,6 +65,33 @@ export function formatConfidencePercent(confidence?: number | null): string | nu
   return `${Math.round(normalized)} %`;
 }
 
+export function formatVideoOffset(seconds?: number | null): string | null {
+  if (seconds === null || seconds === undefined || Number.isNaN(seconds) || seconds < 0) {
+    return null;
+  }
+  const total = Math.floor(seconds);
+  const hrs = Math.floor(total / 3600);
+  const mins = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return hrs > 0 ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
+}
+
+export function resolvePlaybackUrl(playbackPath: string): string {
+  if (playbackPath.startsWith('http://') || playbackPath.startsWith('https://')) {
+    return playbackPath;
+  }
+  const apiBase = import.meta.env.VITE_API_URL as string | undefined;
+  if (apiBase && (apiBase.startsWith('http://') || apiBase.startsWith('https://'))) {
+    try {
+      return `${new URL(apiBase).origin}${playbackPath}`;
+    } catch {
+      return playbackPath;
+    }
+  }
+  return playbackPath;
+}
+
 export function extractApiError(err: unknown, fallback: string): string {
   const e = err as { response?: { data?: { detail?: string } } };
   return e?.response?.data?.detail || fallback;

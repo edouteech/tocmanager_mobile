@@ -492,5 +492,48 @@ void main() {
       expect(buildEvent('decaissement').eventTypeLabel, 'Décaissement');
       expect(buildEvent('intrusion').eventTypeLabel, 'Intrusion zone sensible');
     });
+
+    test('VideoEventModel parses recording timestamp offset and formats label', () async {
+      final ev = VideoEventModel.fromMap({
+        'id': 'evt-rec-1',
+        'boutique_id': 'btq-1',
+        'magasin_id': 'mag-1',
+        'source': 'edge',
+        'event_type': 'drawer_open',
+        'severity': 'high',
+        'started_at': '2026-12-17T10:02:05Z',
+        'ended_at': '2026-12-17T10:02:10Z',
+        'clip_status': 'ready',
+        'recording_id': 'rec-1',
+        'alert_timestamp': '2026-12-17T10:02:05Z',
+        'alert_offset_seconds': 125.0,
+        'review_status': 'pending',
+        'created_at': '2026-12-17T10:02:05Z',
+      });
+      expect(ev.recordingId, 'rec-1');
+      expect(ev.alertOffsetSeconds, 125.0);
+      expect(ev.formattedOffsetLabel, '02:05');
+
+      final svc = SurveillanceService(
+        serverUrlProvider: () async => 'https://api.tocmanager.locarapide.com/api/v1',
+        httpPost: (Uri url, {Object? body}) async {
+          return http.Response(
+            jsonEncode({
+              'token': 'clip-tok-rec',
+              'playback_url': '/api/v1/surveillance/events/evt-rec-1/clip?token=clip-tok-rec',
+              'expires_in': 300,
+              'seek_offset_seconds': 125.0,
+              'recording_id': 'rec-1',
+              'playback_mode': 'recording',
+            }),
+            200,
+          );
+        },
+      );
+      final tok = await svc.requestClipToken('evt-rec-1');
+      expect(tok.seekOffsetSeconds, 125.0);
+      expect(tok.recordingId, 'rec-1');
+      expect(tok.playbackMode, 'recording');
+    });
   });
 }

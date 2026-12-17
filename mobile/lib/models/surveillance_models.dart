@@ -18,6 +18,9 @@ class VideoEventModel {
   final String? decaissementSyncId;
   final Map<String, dynamic> metadataJson;
   final String clipStatus;
+  final String? recordingId;
+  final DateTime? alertTimestamp;
+  final double? alertOffsetSeconds;
   final String? aiSummary;
   final double? aiConfidence;
   final String? aiCategory;
@@ -44,6 +47,9 @@ class VideoEventModel {
     this.decaissementSyncId,
     this.metadataJson = const {},
     required this.clipStatus,
+    this.recordingId,
+    this.alertTimestamp,
+    this.alertOffsetSeconds,
     this.aiSummary,
     this.aiConfidence,
     this.aiCategory,
@@ -127,6 +133,17 @@ class VideoEventModel {
     }
   }
 
+  String? get formattedOffsetLabel {
+    final offset = alertOffsetSeconds;
+    if (offset == null || offset.isNaN || offset < 0) return null;
+    final total = offset.floor();
+    final hrs = total ~/ 3600;
+    final mins = (total % 3600) ~/ 60;
+    final secs = total % 60;
+    String pad(int n) => n.toString().padLeft(2, '0');
+    return hrs > 0 ? '${pad(hrs)}:${pad(mins)}:${pad(secs)}' : '${pad(mins)}:${pad(secs)}';
+  }
+
   String? get confidencePercentLabel {
     final conf = aiConfidence;
     if (conf == null || conf.isNaN) return null;
@@ -153,6 +170,9 @@ class VideoEventModel {
       decaissementSyncId: map['decaissement_sync_id']?.toString(),
       metadataJson: rawMeta is Map ? Map<String, dynamic>.from(rawMeta) : const {},
       clipStatus: map['clip_status'] as String? ?? 'requested',
+      recordingId: map['recording_id']?.toString(),
+      alertTimestamp: map['alert_timestamp'] != null ? DateTime.tryParse(map['alert_timestamp'].toString()) : null,
+      alertOffsetSeconds: (map['alert_offset_seconds'] as num?)?.toDouble(),
       aiSummary: map['ai_summary'] as String?,
       aiConfidence: (map['ai_confidence'] as num?)?.toDouble(),
       aiCategory: map['ai_category'] as String?,

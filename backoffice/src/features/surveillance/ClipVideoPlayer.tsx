@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, Clock, Loader2, Maximize2, Minimize2, RefreshCw, Upload, Video } from 'lucide-react';
 import { surveillanceApi } from '../../lib/api';
 import { VideoEvent } from '../../types';
-import { CLIP_STATUS_LABELS } from './surveillanceLabels';
+import { CLIP_STATUS_LABELS, formatVideoOffset, resolvePlaybackUrl } from './surveillanceLabels';
+export { resolvePlaybackUrl };
 
 interface ClipVideoPlayerProps {
   event: VideoEvent;
@@ -13,28 +14,15 @@ interface ClipVideoPlayerProps {
 
 const TOKEN_STALE_MS = 60_000;
 
-export function resolvePlaybackUrl(playbackPath: string): string {
-  if (playbackPath.startsWith('http://') || playbackPath.startsWith('https://')) {
-    return playbackPath;
-  }
-  const apiBase = import.meta.env.VITE_API_URL as string | undefined;
-  if (apiBase && (apiBase.startsWith('http://') || apiBase.startsWith('https://'))) {
-    try {
-      return `${new URL(apiBase).origin}${playbackPath}`;
-    } catch {
-      return playbackPath;
-    }
-  }
-  return playbackPath;
-}
-
 export const ClipVideoPlayer: React.FC<ClipVideoPlayerProps> = ({
   event,
   onUploadTestClip,
   isUploading = false,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const didInitialSeekRef = useRef<string | null>(null);
   const [isFallbackFullscreen, setIsFallbackFullscreen] = useState(false);
   const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
   const [playbackError, setPlaybackError] = useState(false);
@@ -49,9 +37,18 @@ export const ClipVideoPlayer: React.FC<ClipVideoPlayerProps> = ({
   });
 
   const playbackUrl = tokenQuery.data ? resolvePlaybackUrl(tokenQuery.data.playback_url) : null;
+  const seekOffset = tokenQuery.data?.seek_offset_seconds ?? event.alert_offset_seconds ?? null;
+  const offsetLabel = formatVideoOffset(seekOffset);
+
+  const seekToAlertTimestamp = () => {
+    if (videoRef.current && seekOffset !== null && seekOffset > 0) {
+      videoRef.current.currentTime = seekOffset;
+    }
+  };
 
   useEffect(() => {
     setPlaybackError(false);
+    didInitialSeekRef.current = null;
   }, [event.id, playbackUrl]);
 
   const handleRetryPlayback = () => {
@@ -123,13 +120,7 @@ export const ClipVideoPlayer: React.FC<ClipVideoPlayerProps> = ({
               : 'bg-[#E8F5FD] dark:bg-[#29ABE2]/15 text-[#29ABE2]'
           }`}
         >
-          {isClipUnavailable ? (
-            <AlertTriangle className="w-5 h-5" />
-          ) : isActiveWork ? (
-            <Loader2 className="w-5 h-5 animate-spin" />
-          ) : (
-            <Clock className="w-5 h-5" />
-          )}
+          {isClipUnavailable ? <AlertTriangle className="w-5 h-5" /> : isActiveWork ? <Loader2 className="w-5 h-5 animate-spin" /> : <Clock className="w-5 h-5" />}
         </div>
         <div>
           <p className="text-sm font-bold text-[#1C2B3A] dark:text-white">
@@ -171,10 +162,20 @@ export const ClipVideoPlayer: React.FC<ClipVideoPlayerProps> = ({
           : 'rounded-2xl overflow-hidden bg-slate-950 border border-slate-800'
       }
     >
-      <div className="flex items-center justify-between px-3 py-2 bg-slate-900/90 text-white text-xs">
-        <div className="flex items-center gap-2 font-semibold">
-          <Video className="w-4 h-4 text-[#29ABE2]" />
-          <span>{event.camera_name || 'Clip événement'}</span>
+      <div className="flex items-center justify-between px-3 py-2 bg-slate-900/90 text-white text-xs gap-2">
+        <div className="flex items-center gap-2 font-semibold min-w-0">
+          <Video className="w-4 h-4 text-[#29ABE2] shrink-0" />
+          <span className="truncate">{event.camera_name || 'Clip événement'}</span>
+          {offsetLabel && (
+            <button
+              type="button"
+              onClick={seekToAlertTimestamp}
+              className="px-2 py-0.5 rounded bg-[#29ABE2]/20 text-[#7AD3F6] font-mono text-[11px] hover:bg-[#29ABE2]/30 transition shrink-0"
+              title="Aller au repère de l'alerte"
+            >
+              Repère {offsetLabel}
+            </button>
+          )}
         </div>
         <button
           type="button"
@@ -182,15 +183,9 @@ export const ClipVideoPlayer: React.FC<ClipVideoPlayerProps> = ({
           className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold transition"
         >
           {isFullscreen ? (
-            <>
-              <Minimize2 className="w-3.5 h-3.5" />
-              <span>Quitter plein écran</span>
-            </>
+            <><Minimize2 className="w-3.5 h-3.5" /><span>Quitter plein écran</span></>
           ) : (
-            <>
-              <Maximize2 className="w-3.5 h-3.5" />
-              <span>Plein écran</span>
-            </>
+            <><Maximize2 className="w-3.5 h-3.5" /><span>Plein écran</span></>
           )}
         </button>
       </div>
@@ -224,10 +219,22 @@ export const ClipVideoPlayer: React.FC<ClipVideoPlayerProps> = ({
         </div>
       ) : (
         <video
+          ref={videoRef}
           src={playbackUrl ?? ''}
           controls
           playsInline
           preload="metadata"
+          onLoadedMetadata={() => {
+            if (
+              seekOffset !== null &&
+              seekOffset > 0 &&
+              didInitialSeekRef.current !== event.id &&
+              videoRef.current
+            ) {
+              videoRef.current.currentTime = seekOffset;
+              didInitialSeekRef.current = event.id;
+            }
+          }}
           onError={() => setPlaybackError(true)}
           onLoadedData={() => setPlaybackError(false)}
           className={isFallbackFullscreen ? 'w-full max-h-[85vh] bg-black object-contain' : 'w-full max-h-72 bg-black object-contain'}

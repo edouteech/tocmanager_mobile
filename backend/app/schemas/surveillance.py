@@ -115,6 +115,9 @@ class VideoEventOut(UtcSchema):
     decaissement_sync_id: Optional[str] = None
     metadata_json: Dict[str, Any]
     clip_status: str
+    recording_id: Optional[str] = None
+    alert_timestamp: Optional[datetime] = None
+    alert_offset_seconds: Optional[float] = None
     ai_summary: Optional[str] = None
     ai_confidence: Optional[int] = None
     ai_category: Optional[str] = None
@@ -156,6 +159,9 @@ class ClipPlaybackTokenOut(BaseModel):
     token: str
     playback_url: str
     expires_in: int
+    seek_offset_seconds: Optional[float] = None
+    recording_id: Optional[str] = None
+    playback_mode: str = "clip"
 
 
 class EdgeHeartbeatRequest(BaseModel):
@@ -179,6 +185,9 @@ class EdgeEventIngestRequest(BaseModel):
     external_event_id: Optional[str] = Field(None, max_length=120)
     metadata_json: Dict[str, Any] = Field(default_factory=dict)
     request_clip: bool = True
+    recording_id: Optional[str] = None
+    alert_timestamp: Optional[datetime] = None
+    alert_offset_seconds: Optional[float] = None
 
 
 class EdgeEventIngestOut(UtcSchema):
@@ -205,3 +214,5 @@ class ClipPurgeOut(UtcSchema):
     expired_count: int
     files_deleted: int
     storage_errors: int
+    recordings_expired: int = 0
+    recording_files_deleted: int = 0

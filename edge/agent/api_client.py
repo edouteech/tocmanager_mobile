@@ -88,3 +88,34 @@ class TocManagerEdgeClient:
         )
         resp.raise_for_status()
         return resp.json()
+
+    def upload_recording_segment(
+        self,
+        stream_key: str,
+        mp4_bytes: bytes,
+        started_at: str,
+        ended_at: Optional[str] = None,
+        duration_seconds: Optional[float] = None,
+        recording_id: Optional[str] = None,
+        finalize: bool = False,
+        filename: str = "recording.mp4",
+    ) -> Dict[str, Any]:
+        data: Dict[str, str] = {
+            "stream_key": stream_key,
+            "started_at": started_at,
+            "finalize": "true" if finalize else "false",
+        }
+        if ended_at is not None:
+            data["ended_at"] = ended_at
+        if duration_seconds is not None:
+            data["duration_seconds"] = str(duration_seconds)
+        if recording_id is not None:
+            data["recording_id"] = recording_id
+        resp = self._client.post(
+            f"{self.api_url}/surveillance/edge/recordings/upload",
+            headers=self._headers(),
+            data=data,
+            files={"file": (filename, mp4_bytes, "video/mp4")},
+        )
+        resp.raise_for_status()
+        return resp.json()
