@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import logging
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Dict, List, Optional
 
 from edge.agent.api_client import TocManagerEdgeClient
 from edge.agent.clip_extractor import has_mp4_signature
@@ -30,10 +30,29 @@ class ContinuousRecordingManager:
         self,
         recordings_dir: Optional[Path] = None,
         segment_seconds: int = 300,
+        keep_segments: int = 2,
     ) -> None:
         self.recordings_dir = recordings_dir
         self.segment_seconds = max(10, int(segment_seconds))
+        self.keep_segments = max(1, int(keep_segments))
         self._states: Dict[str, _SegmentUploadState] = {}
+
+    def _prune_finalized_segments(self, mp4_files: List[Path]) -> None:
+        if len(mp4_files) <= 1:
+            return
+        completed = mp4_files[:-1]
+        if len(completed) <= self.keep_segments:
+            return
+        for old_path in completed[: len(completed) - self.keep_segments]:
+            state_key = str(old_path.resolve())
+            state = self._states.get(state_key)
+            if not state or not state.finalized:
+                continue
+            try:
+                old_path.unlink(missing_ok=True)
+                self._states.pop(state_key, None)
+            except Exception as exc:
+                logger.warning("Failed to prune old recording %s: %s", old_path, exc)
 
     def sync_file(
         self,
@@ -106,4 +125,5 @@ class ContinuousRecordingManager:
                         uploaded += 1
                 except Exception as exc:
                     logger.warning("Failed to sync recording %s: %s", mp4_path, exc)
+            self._prune_finalized_segments(mp4_files)
         return uploaded

@@ -32,6 +32,8 @@ class EdgeAgentConfig:
     recording_mode: str = "clips"
     recording_segment_seconds: int = 300
     recordings_dir: Path = Path("/recordings")
+    self_record_rtsp: bool = True
+    recording_keep_segments: int = 2
 
     @classmethod
     def from_env(cls) -> "EdgeAgentConfig":
@@ -60,4 +62,6 @@ class EdgeAgentConfig:
             recording_mode=rec_mode,
             recording_segment_seconds=max(10, int(os.getenv("EDGE_RECORDING_SEGMENT_SECONDS", "300"))),
             recordings_dir=Path(os.getenv("RECORDINGS_DIR", "/recordings")),
+            self_record_rtsp=_parse_bool_env("EDGE_SELF_RECORD_RTSP", default=True),
+            recording_keep_segments=max(1, int(os.getenv("EDGE_RECORDING_KEEP_SEGMENTS", "2"))),
         )

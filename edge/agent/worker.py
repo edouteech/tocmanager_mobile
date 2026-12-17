@@ -1,12 +1,13 @@
 import logging
 import time
-from typing import Dict, Optional
+from typing import Dict, List, Optional
 
 from edge.agent.api_client import TocManagerEdgeClient
 from edge.agent.clip_extractor import ClipExtractor
 from edge.agent.config import EdgeAgentConfig
 from edge.agent.continuous_recorder import ContinuousRecordingManager
 from edge.agent.frigate_bridge import FrigateMqttListener
+from edge.agent.rtsp_segment_recorder import RtspSegmentRecorder
 
 logger = logging.getLogger(__name__)
 
@@ -20,6 +21,7 @@ class EdgeAgentWorker:
         api_client: Optional[TocManagerEdgeClient] = None,
         clip_extractor: Optional[ClipExtractor] = None,
         continuous_recorder: Optional[ContinuousRecordingManager] = None,
+        rtsp_recorder: Optional[RtspSegmentRecorder] = None,
     ) -> None:
         self.config = config
         self.api_client = api_client or TocManagerEdgeClient(
@@ -34,16 +36,25 @@ class EdgeAgentWorker:
         self.continuous_recorder = continuous_recorder or ContinuousRecordingManager(
             recordings_dir=config.recordings_dir,
             segment_seconds=config.recording_segment_seconds,
+            keep_segments=config.recording_keep_segments,
         )
+        self.rtsp_recorder = rtsp_recorder or RtspSegmentRecorder(
+            rtsp_base_url=config.rtsp_base_url,
+            recordings_dir=config.recordings_dir,
+            segment_seconds=config.recording_segment_seconds,
+        )
+        self._active_stream_keys: List[str] = []
         self._clip_failure_counts: Dict[str, int] = {}
 
     def run_heartbeat_once(self) -> int:
         cameras = self.api_client.list_cameras()
-        statuses = {
-            cam["stream_key"]: "online"
+        keys = [
+            cam["stream_key"]
             for cam in cameras
-            if cam.get("stream_key")
-        }
+            if cam.get("stream_key") and cam.get("is_active", True)
+        ]
+        self._active_stream_keys = keys
+        statuses = {key: "online" for key in keys}
         res = self.api_client.send_heartbeat(
             firmware_version=self.config.firmware_version,
             camera_statuses=statuses,
@@ -88,6 +99,8 @@ class EdgeAgentWorker:
     def sync_recordings_once(self) -> int:
         if self.config.recording_mode != "continuous":
             return 0
+        if self.config.self_record_rtsp:
+            self.rtsp_recorder.reconcile(self._active_stream_keys)
         return self.continuous_recorder.sync_once(self.api_client)
 
     def run_forever(self) -> None:
@@ -121,6 +134,7 @@ class EdgeAgentWorker:
                     logger.warning("Clip poll loop error: %s", exc)
                 time.sleep(self.config.poll_interval_seconds)
         finally:
+            self.rtsp_recorder.stop_all()
             mqtt_listener.stop()
             self.api_client.close()
 
