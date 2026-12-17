@@ -50,8 +50,9 @@ class Settings(BaseSettings):
     S3_PUBLIC_BASE_URL: Optional[str] = os.getenv("S3_PUBLIC_BASE_URL")
     LOCAL_UPLOAD_DIR: str = os.getenv("LOCAL_UPLOAD_DIR", "./uploads")
 
-    # Surveillance video clips
+    # Surveillance video clips & continuous recordings
     SURVEILLANCE_CLIP_MAX_MB: int = int(os.getenv("SURVEILLANCE_CLIP_MAX_MB", "50"))
+    SURVEILLANCE_RECORDING_MAX_MB: int = int(os.getenv("SURVEILLANCE_RECORDING_MAX_MB", "500"))
     SURVEILLANCE_CLIP_TOKEN_TTL_SECONDS: int = int(os.getenv("SURVEILLANCE_CLIP_TOKEN_TTL_SECONDS", "300"))
     SURVEILLANCE_CLIP_RETENTION_DAYS: int = int(os.getenv("SURVEILLANCE_CLIP_RETENTION_DAYS", "30"))
     SURVEILLANCE_VLM_ENABLED: bool = os.getenv("SURVEILLANCE_VLM_ENABLED", "false").lower() in ("1", "true", "yes")

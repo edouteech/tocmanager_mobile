@@ -17,16 +17,19 @@ def _safe_segment(value: str, fallback: str = "item") -> str:
     return cleaned or fallback
 
 
-def validate_mp4_bytes(raw_bytes: bytes, content_type: Optional[str]) -> str:
+def validate_mp4_bytes(
+    raw_bytes: bytes, content_type: Optional[str], max_mb: Optional[int] = None
+) -> str:
     """Validate MIME type, size limit, and ISO BMFF ('ftyp') signature of an MP4 clip."""
     if not raw_bytes:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Fichier vidéo vide.")
 
-    max_bytes = max(1, int(settings.SURVEILLANCE_CLIP_MAX_MB)) * 1024 * 1024
+    effective_max_mb = max(1, int(max_mb if max_mb is not None else settings.SURVEILLANCE_CLIP_MAX_MB))
+    max_bytes = effective_max_mb * 1024 * 1024
     if len(raw_bytes) > max_bytes:
         raise HTTPException(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail=f"Clip vidéo trop volumineux (maximum {settings.SURVEILLANCE_CLIP_MAX_MB} Mo).",
+            detail=f"Clip vidéo trop volumineux (maximum {effective_max_mb} Mo).",
         )
 
     norm_mime = (content_type or "").split(";")[0].strip().lower()

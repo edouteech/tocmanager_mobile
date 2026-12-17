@@ -11,6 +11,7 @@ import type {
   VideoEvent,
   VideoEventLookupMap,
   VideoEventReviewStatus,
+  VideoRecording,
 } from '../../types';
 
 export const surveillanceApi = {
@@ -96,4 +97,7 @@ export const surveillanceApi = {
     api
       .post<LiveStreamToken>(`/surveillance/cameras/${cameraId}/live-token`)
       .then((r) => r.data),
+
+  getRecordings: (params?: { magasin_id?: string; camera_id?: string; limit?: number }) =>
+    api.get<VideoRecording[]>('/surveillance/recordings', { params }).then((r) => r.data),
 };

@@ -105,6 +105,9 @@ class SurveillanceService {
       playbackUrl: playbackPath,
       playbackUri: resolvePlaybackUri(baseUrl, playbackPath),
       expiresIn: (payload['expires_in'] as num?)?.toInt() ?? 300,
+      seekOffsetSeconds: (payload['seek_offset_seconds'] as num?)?.toDouble(),
+      recordingId: payload['recording_id']?.toString(),
+      playbackMode: payload['playback_mode'] as String? ?? 'clip',
     );
   }
 

@@ -5,7 +5,7 @@ from typing import Any, Dict, List, Optional
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.models import AuditLog, Boutique, VideoEvent
+from app.models import AuditLog, Boutique, VideoEvent, VideoRecording
 from app.services.surveillance_clip_service import apply_rls_boutique
 from app.services.tenant_context_service import TenantContext
 from app.services.video_storage_service import delete_video_clip
@@ -78,12 +78,60 @@ def purge_expired_clips(
             expired_count += 1
         db.commit()
 
+    rec_res = _purge_expired_recordings(db, boutique_id, cutoff=cutoff, dry_run=dry_run)
     return {
         "boutique_id": boutique_id,
         "retention_days": days,
         "cutoff_at": cutoff,
         "dry_run": dry_run,
-        "scanned": scanned,
+        "scanned": scanned + rec_res["scanned"],
+        "expired_count": expired_count,
+        "files_deleted": files_deleted + rec_res["files_deleted"],
+        "storage_errors": storage_errors + rec_res["storage_errors"],
+        "recordings_expired": rec_res["expired_count"],
+        "recording_files_deleted": rec_res["files_deleted"],
+    }
+
+
+def _purge_expired_recordings(
+    db: Session, boutique_id: str, *, cutoff: datetime, dry_run: bool
+) -> Dict[str, int]:
+    rows = (
+        db.query(VideoRecording)
+        .filter(
+            VideoRecording.boutique_id == boutique_id,
+            VideoRecording.status.in_(("ready", "recording")),
+            VideoRecording.created_at < cutoff,
+        )
+        .all()
+    )
+    if dry_run:
+        return {"scanned": len(rows), "expired_count": len(rows), "files_deleted": 0, "storage_errors": 0}
+    expired_count = 0
+    files_deleted = 0
+    storage_errors = 0
+    for rec in rows:
+        if rec.storage_key:
+            try:
+                if delete_video_clip(rec.storage_key):
+                    files_deleted += 1
+            except Exception as exc:
+                logger.warning("Failed to delete expired recording=%s: %s", rec.id, exc)
+                storage_errors += 1
+                continue
+        rec.status = "expired"
+        rec.storage_key = None
+        expired_count += 1
+        for ev in db.query(VideoEvent).filter(
+            VideoEvent.boutique_id == boutique_id,
+            VideoEvent.recording_id == rec.id,
+            VideoEvent.clip_storage_key.is_(None),
+            VideoEvent.clip_status == "ready",
+        ).all():
+            ev.clip_status = "expired"
+    db.commit()
+    return {
+        "scanned": len(rows),
         "expired_count": expired_count,
         "files_deleted": files_deleted,
         "storage_errors": storage_errors,

@@ -35,6 +35,8 @@ class VideoEventMetaCards extends StatelessWidget {
                 '${dateFmt.format(event.startedAt)} - ${DateFormat('HH:mm:ss').format(event.endedAt)}',
               ),
               _metaRow('Source', event.source),
+              if (event.formattedOffsetLabel != null)
+                _metaRow('Repère vidéo', event.formattedOffsetLabel!),
               if (event.venteSyncId != null) _metaRow('Vente', event.venteSyncId!),
               if (event.cashSessionId != null) _metaRow('Session caisse', event.cashSessionId!),
               if (event.decaissementSyncId != null) _metaRow('Décaissement', event.decaissementSyncId!),

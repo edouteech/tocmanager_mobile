@@ -53,6 +53,9 @@ export interface VideoEvent {
   decaissement_sync_id?: string | null;
   metadata_json: Record<string, unknown>;
   clip_status: ClipStatus;
+  recording_id?: string | null;
+  alert_timestamp?: string | null;
+  alert_offset_seconds?: number | null;
   ai_summary?: string | null;
   ai_confidence?: number | null;
   ai_category?: string | null;
@@ -81,6 +84,25 @@ export interface ClipPlaybackToken {
   token: string;
   playback_url: string;
   expires_in: number;
+  seek_offset_seconds?: number | null;
+  recording_id?: string | null;
+  playback_mode?: 'clip' | 'recording' | string;
+}
+
+export interface VideoRecording {
+  id: string;
+  boutique_id: string;
+  magasin_id: string;
+  camera_id: string;
+  camera_name?: string | null;
+  stream_key?: string | null;
+  started_at: string;
+  ended_at?: string | null;
+  duration_seconds?: number | null;
+  file_size_bytes: number;
+  status: 'recording' | 'ready' | 'expired' | 'failed' | string;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface LiveStreamToken {

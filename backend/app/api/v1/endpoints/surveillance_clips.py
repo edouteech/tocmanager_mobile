@@ -26,6 +26,8 @@ from app.services.surveillance_clip_service import (
     upload_test_clip_for_event,
     verify_clip_playback_token,
 )
+from app.services.video_recording_service import resolve_event_playback_source
+from app.services.video_recording_storage import build_recording_range_response
 from app.services.video_storage_service import build_clip_range_response
 
 router = APIRouter()
@@ -133,9 +135,15 @@ def stream_event_clip(
         .filter(VideoEvent.id == event_id, VideoEvent.boutique_id == boutique_id)
         .first()
     )
-    if not ev or ev.clip_status != "ready" or not ev.clip_storage_key:
+    if not ev:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Clip vidéo indisponible.")
-    return build_clip_range_response(ev.clip_storage_key, request.headers.get("Range"))
+    resolved = resolve_event_playback_source(db, ev)
+    if not resolved:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Clip vidéo indisponible.")
+    storage_key, in_progress, playback_mode, _, _ = resolved
+    if playback_mode == "recording":
+        return build_recording_range_response(storage_key, request.headers.get("Range"), in_progress=in_progress)
+    return build_clip_range_response(storage_key, request.headers.get("Range"))
 
 
 @router.post("/events/{event_id}/review", response_model=VideoEventOut)

@@ -2,6 +2,7 @@ from sqlalchemy import (
     Boolean,
     Column,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -73,6 +74,7 @@ class Camera(Base):
 
     edge_node = relationship("EdgeNode", back_populates="cameras")
     video_events = relationship("VideoEvent", back_populates="camera")
+    video_recordings = relationship("VideoRecording", back_populates="camera")
 
 
 class VideoEvent(Base):
@@ -117,6 +119,9 @@ class VideoEvent(Base):
     metadata_json = Column(JSON, nullable=False, default=dict)
     clip_status = Column(String(20), nullable=False, default="requested")
     clip_storage_key = Column(String(500), nullable=True)
+    recording_id = Column(String(36), nullable=True, index=True)
+    alert_timestamp = Column(DateTime(timezone=True), nullable=True)
+    alert_offset_seconds = Column(Float, nullable=True)
     ai_summary = Column(Text, nullable=True)
     ai_confidence = Column(Integer, nullable=True)
     ai_category = Column(String(50), nullable=True)
@@ -131,6 +136,12 @@ class VideoEvent(Base):
     updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
 
     camera = relationship("Camera", back_populates="video_events")
+    recording = relationship(
+        "VideoRecording",
+        primaryjoin="VideoEvent.recording_id == VideoRecording.id",
+        foreign_keys="[VideoEvent.recording_id]",
+        back_populates="video_events",
+    )
     clip_requests = relationship(
         "ClipRequest", back_populates="video_event", cascade="all, delete-orphan"
     )

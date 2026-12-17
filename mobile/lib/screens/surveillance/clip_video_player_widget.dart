@@ -25,6 +25,7 @@ class ClipVideoPlayerWidget extends StatefulWidget {
 class _ClipVideoPlayerWidgetState extends State<ClipVideoPlayerWidget> {
   Uri? _playbackUri;
   VideoPlayerController? _controller;
+  double? _seekOffsetSeconds;
   bool _isLoading = false;
   String? _error;
 
@@ -58,6 +59,7 @@ class _ClipVideoPlayerWidgetState extends State<ClipVideoPlayerWidget> {
     _controller?.dispose();
     _controller = null;
     _playbackUri = null;
+    _seekOffsetSeconds = null;
     _error = null;
   }
 
@@ -74,12 +76,17 @@ class _ClipVideoPlayerWidgetState extends State<ClipVideoPlayerWidget> {
       if (!mounted) return;
 
       _playbackUri = token.playbackUri;
+      final effectiveOffset = token.seekOffsetSeconds ?? widget.event.alertOffsetSeconds;
+      _seekOffsetSeconds = effectiveOffset;
       if (widget.videoSurfaceBuilder == null) {
         final ctrl = VideoPlayerController.networkUrl(token.playbackUri);
         await ctrl.initialize();
         if (!mounted) {
           await ctrl.dispose();
           return;
+        }
+        if (effectiveOffset != null && effectiveOffset > 0) {
+          await _seekToOffset(ctrl, effectiveOffset);
         }
         _controller = ctrl;
       }
@@ -93,6 +100,9 @@ class _ClipVideoPlayerWidgetState extends State<ClipVideoPlayerWidget> {
       });
     }
   }
+
+  Future<void> _seekToOffset(VideoPlayerController ctrl, double offsetSeconds) =>
+      ctrl.seekTo(Duration(milliseconds: (offsetSeconds * 1000).round()));
 
   void _openFullscreen() {
     final uri = _playbackUri;
@@ -124,30 +134,17 @@ class _ClipVideoPlayerWidgetState extends State<ClipVideoPlayerWidget> {
         child: Column(
           children: [
             Icon(
-              widget.event.clipStatus == 'uploading'
-                  ? Icons.cloud_upload_outlined
-                  : Icons.hourglass_top_rounded,
+              widget.event.clipStatus == 'uploading' ? Icons.cloud_upload_outlined : Icons.hourglass_top_rounded,
               color: AppColors.primary,
               size: 32,
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Clip vidéo indisponible pour le moment',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppColors.textDark),
-            ),
+            const Text('Clip vidéo indisponible pour le moment', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppColors.textDark)),
             const SizedBox(height: 4),
-            Text(
-              widget.event.clipStatusLabel,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12, color: AppColors.textMedium),
-            ),
+            Text(widget.event.clipStatusLabel, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: AppColors.textMedium)),
             if (widget.onRefresh != null) ...[
               const SizedBox(height: 10),
-              OutlinedButton.icon(
-                onPressed: widget.onRefresh,
-                icon: const Icon(Icons.refresh_rounded, size: 16),
-                label: const Text('Actualiser'),
-              ),
+              OutlinedButton.icon(onPressed: widget.onRefresh, icon: const Icon(Icons.refresh_rounded, size: 16), label: const Text('Actualiser')),
             ],
           ],
         ),
@@ -157,39 +154,22 @@ class _ClipVideoPlayerWidgetState extends State<ClipVideoPlayerWidget> {
     if (_isLoading) {
       return Container(
         height: 190,
-        decoration: BoxDecoration(
-          color: const Color(0xFF0F172A),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: const Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
-        ),
+        decoration: BoxDecoration(color: const Color(0xFF0F172A), borderRadius: BorderRadius.circular(14)),
+        child: const Center(child: CircularProgressIndicator(color: AppColors.primary)),
       );
     }
-
     if (_error != null || _playbackUri == null) {
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: const Color(0xFF0F172A),
-          borderRadius: BorderRadius.circular(14),
-        ),
+        decoration: BoxDecoration(color: const Color(0xFF0F172A), borderRadius: BorderRadius.circular(14)),
         child: Column(
           children: [
             const Icon(Icons.error_outline, color: AppColors.danger, size: 32),
             const SizedBox(height: 8),
-            Text(
-              _error ?? 'Impossible de charger le clip vidéo.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white70, fontSize: 12),
-            ),
+            Text(_error ?? 'Impossible de charger le clip vidéo.', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 12)),
             const SizedBox(height: 10),
-            TextButton.icon(
-              onPressed: _loadClip,
-              icon: const Icon(Icons.refresh_rounded, color: AppColors.primary),
-              label: const Text('Réessayer', style: TextStyle(color: Colors.white)),
-            ),
+            TextButton.icon(onPressed: _loadClip, icon: const Icon(Icons.refresh_rounded, color: AppColors.primary), label: const Text('Réessayer', style: TextStyle(color: Colors.white))),
           ],
         ),
       );
@@ -231,6 +211,12 @@ class _ClipVideoPlayerWidgetState extends State<ClipVideoPlayerWidget> {
                       ),
                     ),
                   const Spacer(),
+                  if (_controller != null && _seekOffsetSeconds != null && _seekOffsetSeconds! > 0)
+                    TextButton.icon(
+                      onPressed: () => _seekToOffset(_controller!, _seekOffsetSeconds!),
+                      icon: const Icon(Icons.my_location_rounded, color: AppColors.primary, size: 16),
+                      label: Text(widget.event.formattedOffsetLabel ?? 'Repère', style: const TextStyle(color: Colors.white, fontSize: 11)),
+                    ),
                   TextButton.icon(
                     onPressed: _openFullscreen,
                     icon: const Icon(Icons.fullscreen_rounded, color: AppColors.primary, size: 18),

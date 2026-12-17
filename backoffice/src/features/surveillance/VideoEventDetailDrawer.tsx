@@ -7,6 +7,7 @@ import { ClipVideoPlayer } from './ClipVideoPlayer';
 import {
   formatConfidencePercent,
   formatEventType,
+  formatVideoOffset,
   REVIEW_STATUS_META,
   SEVERITY_META,
 } from './surveillanceLabels';
@@ -51,6 +52,7 @@ export const VideoEventDetailDrawer: React.FC<VideoEventDetailDrawerProps> = ({
     ? SEVERITY_META[event.severity] || { label: event.severity, badgeClass: 'badge-toc-primary' }
     : null;
   const confidenceLabel = formatConfidencePercent(event?.ai_confidence);
+  const offsetLabel = formatVideoOffset(event?.alert_offset_seconds);
   const metadataEntries = event ? Object.entries(event.metadata_json || {}) : [];
 
   return (
@@ -137,6 +139,14 @@ export const VideoEventDetailDrawer: React.FC<VideoEventDetailDrawerProps> = ({
                   {event.source}
                 </span>
               </div>
+              {offsetLabel && (
+                <div>
+                  <span className="text-[#5A7184] dark:text-slate-400 block">Repère vidéo</span>
+                  <span className="font-mono text-[#1C2B3A] dark:text-slate-200">
+                    {offsetLabel}
+                  </span>
+                </div>
+              )}
               {event.vente_sync_id && (
                 <div>
                   <span className="text-[#5A7184] dark:text-slate-400 block">Vente liée</span>

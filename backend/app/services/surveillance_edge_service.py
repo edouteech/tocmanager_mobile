@@ -11,6 +11,7 @@ from app.schemas.surveillance import (
 )
 from app.services.surveillance_event_service import serialize_video_event
 from app.services.surveillance_service import _serialize_camera
+from app.services.video_recording_service import link_event_to_recording, normalize_utc
 
 EDGE_DEDUP_SCAN_LIMIT = 100
 CLIP_WINDOW_PADDING_SECONDS = 10
@@ -122,6 +123,7 @@ def ingest_edge_event(
     if payload.external_event_id:
         meta["external_event_id"] = payload.external_event_id
 
+    alert_ts = normalize_utc(payload.alert_timestamp or payload.started_at)
     ev = VideoEvent(
         boutique_id=node.boutique_id,
         magasin_id=node.magasin_id,
@@ -131,15 +133,22 @@ def ingest_edge_event(
         severity=payload.severity,
         started_at=payload.started_at,
         ended_at=payload.ended_at,
+        alert_timestamp=alert_ts,
         metadata_json=meta,
         clip_status="requested" if payload.request_clip else "local_only",
         review_status="pending",
     )
     db.add(ev)
     db.flush()
+    link_event_to_recording(
+        db,
+        ev,
+        recording_id=payload.recording_id,
+        explicit_offset=payload.alert_offset_seconds,
+    )
 
     clip_req_id = None
-    if payload.request_clip:
+    if payload.request_clip and ev.clip_status != "ready":
         pad = timedelta(seconds=CLIP_WINDOW_PADDING_SECONDS)
         clip_req = ClipRequest(
             boutique_id=node.boutique_id,
