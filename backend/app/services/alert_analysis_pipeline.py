@@ -178,12 +178,8 @@ def analyze_video_event_pipeline(
         frames = _extract_event_frames(db, ev, mp4_bytes, playback_mode, rec_id, frame_extractor) if wants_frames else []
 
         outcome = run_pre_vlm_recognition(db, ev, frames, uniform_embedder=uniform_embedder, face_backend=face_backend)
-        if outcome.suppressed:
-            db.commit()
-            return None
-
-        if not settings.SURVEILLANCE_VLM_ENABLED or active_provider is None:
-            db.commit()
+        db.commit()
+        if outcome.suppressed or not settings.SURVEILLANCE_VLM_ENABLED or active_provider is None:
             return None
 
         max_bytes = max(1, int(settings.SURVEILLANCE_VLM_MAX_MB)) * 1024 * 1024
@@ -191,20 +187,22 @@ def analyze_video_event_pipeline(
         payload_bytes = sum(len(f) for f in frames) if use_frames else len(mp4_bytes)
         if payload_bytes == 0 or payload_bytes > max_bytes:
             logger.warning("VLM analysis skipped for event=%s: payload empty or exceeds %s MB.", event_id, settings.SURVEILLANCE_VLM_MAX_MB)
-            db.commit()
             return None
 
         prompt = build_pos_prompt(ev.event_type, ev.metadata_json or {}, recognition_context=outcome.recognition_context)
         timeout_s = max(5, int(settings.SURVEILLANCE_VLM_TIMEOUT_S))
-        with _get_vlm_semaphore():
-            raw_reply = (
-                active_provider.analyze_frames(frames, prompt, timeout_s=timeout_s)
-                if use_frames
-                else active_provider.analyze_clip(mp4_bytes, prompt, timeout_s=timeout_s)
-            )
+        try:
+            with _get_vlm_semaphore():
+                raw_reply = (
+                    active_provider.analyze_frames(frames, prompt, timeout_s=timeout_s)
+                    if use_frames
+                    else active_provider.analyze_clip(mp4_bytes, prompt, timeout_s=timeout_s)
+                )
+        except Exception as vlm_exc:
+            logger.warning("VLM inference failed for event=%s (pre-analysis preserved): %s", event_id, vlm_exc)
+            return None
         result = parse_vlm_response(raw_reply)
         if result is None:
-            db.commit()
             return None
 
         ev.ai_summary = result.summary
