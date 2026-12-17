@@ -19,6 +19,7 @@ from app.models.billing import PaymentProvider, SaasPaymentTransaction, SaasInvo
 from app.models.inventory import StockTransfer, StockTransferItem, StockMovement
 from app.models.cash import CashRegisterSession, ClientPayment, SupplierPayment
 from app.models.surveillance import Camera, ClipRequest, EdgeNode, VideoEvent
+from app.models.surveillance_recognition import UniformReference
 from app.models.surveillance_recording import VideoRecording
 
 __all__ = [
@@ -60,4 +61,5 @@ __all__ = [
     "VideoEvent",
     "ClipRequest",
     "VideoRecording",
+    "UniformReference",
 ]
