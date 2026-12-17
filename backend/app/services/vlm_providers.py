@@ -1,10 +1,14 @@
 import base64
 import json
-from typing import Protocol
+from typing import Optional, Protocol, Sequence
 
 import httpx
 
 from app.core.config import settings
+from app.services.video_frame_extractor import (
+    compute_frame_timestamps,
+    extract_frames_from_video_bytes,
+)
 
 
 class VlmProvider(Protocol):
@@ -56,15 +60,9 @@ class GeminiVlmProvider:
             ],
             "generationConfig": {"responseMimeType": "application/json", "temperature": 0.1},
         }
-        resp = httpx.post(
-            url,
-            params={"key": self.api_key},
-            json=payload,
-            timeout=float(timeout_s),
-        )
+        resp = httpx.post(url, params={"key": self.api_key}, json=payload, timeout=float(timeout_s))
         resp.raise_for_status()
-        data = resp.json()
-        candidates = data.get("candidates") or []
+        candidates = resp.json().get("candidates") or []
         if not candidates:
             return ""
         parts = (candidates[0].get("content") or {}).get("parts") or []
@@ -87,11 +85,113 @@ class ClaudeVlmProvider:
         )
 
 
+def _extract_default_frames(mp4_bytes: bytes) -> list[bytes]:
+    ts_list = compute_frame_timestamps(0.0, frames_count=settings.SURVEILLANCE_VLM_FRAMES_COUNT)
+    frames = extract_frames_from_video_bytes(
+        mp4_bytes, ts_list, max_width=settings.SURVEILLANCE_VLM_FRAME_WIDTH
+    )
+    if not frames:
+        raise RuntimeError("Aucune frame n'a pu être extraite pour le modèle VLM local.")
+    return frames
+
+
+class OllamaVlmProvider:
+    """Local CPU Ollama provider (/api/chat) consuming resized JPEG frames."""
+
+    def __init__(
+        self,
+        base_url: str = "http://localhost:11434",
+        model: str = "qwen2.5vl:3b",
+        client: Optional[httpx.Client] = None,
+    ) -> None:
+        self.base_url = (base_url or "http://localhost:11434").rstrip("/")
+        self.model = model or "qwen2.5vl:3b"
+        self._client = client
+
+    def analyze_frames(self, frames: Sequence[bytes], prompt: str, timeout_s: int) -> str:
+        images = [base64.b64encode(f).decode("ascii") for f in frames if f]
+        if not images:
+            return ""
+        payload = {
+            "model": self.model,
+            "messages": [{"role": "user", "content": prompt, "images": images}],
+            "stream": False,
+            "format": "json",
+            "options": {"temperature": 0.1},
+        }
+        if self._client is not None:
+            resp = self._client.post(f"{self.base_url}/api/chat", json=payload, timeout=float(timeout_s))
+        else:
+            resp = httpx.post(f"{self.base_url}/api/chat", json=payload, timeout=float(timeout_s))
+        resp.raise_for_status()
+        msg = resp.json().get("message") or {}
+        return str(msg.get("content") or "")
+
+    def analyze_clip(self, mp4_bytes: bytes, prompt: str, timeout_s: int) -> str:
+        return self.analyze_frames(_extract_default_frames(mp4_bytes), prompt, timeout_s)
+
+
+class LocalOpenAiVlmProvider:
+    """Local CPU llama.cpp / vLLM OpenAI-compatible multimodal provider (/v1/chat/completions)."""
+
+    def __init__(
+        self,
+        base_url: str = "http://localhost:8080",
+        model: str = "qwen2.5-vl-3b",
+        api_key: str = "",
+        client: Optional[httpx.Client] = None,
+    ) -> None:
+        self.base_url = (base_url or "http://localhost:8080").rstrip("/")
+        self.model = model or "qwen2.5-vl-3b"
+        self.api_key = api_key
+        self._client = client
+
+    def analyze_frames(self, frames: Sequence[bytes], prompt: str, timeout_s: int) -> str:
+        valid = [f for f in frames if f]
+        if not valid:
+            return ""
+        content = [{"type": "text", "text": prompt}]
+        for frame in valid:
+            b64 = base64.b64encode(frame).decode("ascii")
+            content.append({"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}})
+        payload = {
+            "model": self.model,
+            "messages": [{"role": "user", "content": content}],
+            "temperature": 0.1,
+            "response_format": {"type": "json_object"},
+        }
+        headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
+        if self._client is not None:
+            resp = self._client.post(
+                f"{self.base_url}/v1/chat/completions", json=payload, headers=headers, timeout=float(timeout_s)
+            )
+        else:
+            resp = httpx.post(
+                f"{self.base_url}/v1/chat/completions", json=payload, headers=headers, timeout=float(timeout_s)
+            )
+        resp.raise_for_status()
+        choices = resp.json().get("choices") or []
+        if not choices:
+            return ""
+        return str(((choices[0].get("message") or {}).get("content")) or "")
+
+    def analyze_clip(self, mp4_bytes: bytes, prompt: str, timeout_s: int) -> str:
+        return self.analyze_frames(_extract_default_frames(mp4_bytes), prompt, timeout_s)
+
+
 def get_vlm_provider(provider_name: str | None = None) -> VlmProvider:
     name = (provider_name or settings.SURVEILLANCE_VLM_PROVIDER or "gemini").strip().lower()
     api_key = (settings.SURVEILLANCE_VLM_API_KEY or "").strip()
     if name == "mock":
         return MockVlmProvider()
+    if name in ("local_ollama", "ollama"):
+        return OllamaVlmProvider(base_url=settings.SURVEILLANCE_VLM_BASE_URL, model=settings.SURVEILLANCE_VLM_MODEL)
+    if name in ("local_openai", "llamacpp"):
+        return LocalOpenAiVlmProvider(
+            base_url=settings.SURVEILLANCE_VLM_BASE_URL,
+            model=settings.SURVEILLANCE_VLM_MODEL,
+            api_key=api_key,
+        )
     if name == "claude":
         return ClaudeVlmProvider(api_key=api_key, model=settings.SURVEILLANCE_VLM_MODEL)
     if name == "gemini":

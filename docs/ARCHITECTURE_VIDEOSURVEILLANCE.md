@@ -787,3 +787,13 @@ Chaque brique du module surveillance dispose d'une couverture dédiée :
 3. **Planification cron de purge rétention** : configurer une tâche planifiée quotidienne exécutant `python backend/scripts/purge_expired_clips.py --days 30` (Coolify Scheduled Task).
 4. **Déploiement matériel en boutique physique** : mini-PC dédié avec Coral TPU / OpenVINO + caméras IP H.264 Baseline câblées sur VLAN privé, remplaçant les conteneurs de simulation FFmpeg.
 5. **Authentification webhook MediaMTX active par défaut** : activer `authMethod: http` + `SURVEILLANCE_MEDIAMTX_WEBHOOK_SECRET` sur toutes les instances MediaMTX exposées publiquement.
+
+---
+
+## 15. Évolution Enregistrement Continu & IA Locale CPU (`TOC-062` à `TOC-065`)
+
+- **`TOC-062` — Enregistrement continu et indexation par timestamp** : l'Agent Edge (`EDGE_RECORDING_MODE=continuous`) pousse au fur et à mesure les segments MP4 principaux via `POST /api/v1/surveillance/edge/recordings/upload`. Chaque alerte (`VideoEvent`) stocke `recording_id`, `alert_timestamp` et `alert_offset_seconds` pour que les lecteurs Web et Mobile positionnent directement la lecture au bon repère temporel.
+- **`TOC-064` — Détection d'uniforme sans ré-entraînement** : modèle unique d'embeddings CPU (`PillowTorsoUniformEmbedder` ou `OnnxUniformEmbedder`) comparant les personnes aux photos multi-angles uploadées dans le Backoffice (`SURVEILLANCE_UNIFORM_*`), strictement isolées par `boutique_id`.
+- **`TOC-065` — Reconnaissance faciale locale optionnelle (RGPD)** : activable par boutique (désactivée par défaut), stockage exclusif des embeddings vectoriels (`EmployeeFaceReference`), identification multi-visages et purge immédiate à la suppression d'un employé.
+- **`TOC-063` — Pipeline unifié pré-VLM + VLM local CPU** : `alert_analysis_pipeline.py` extrait 1 à 3 frames redimensionnées autour du timestamp (`video_frame_extractor.py`), exécute TOC-064 et TOC-065 avant le VLM (économie CPU si l'alerte est filtrée par une règle de zone), puis enrichit le prompt du VLM local (`local_ollama` / `local_openai`, sérialisé via `SURVEILLANCE_VLM_CONCURRENCY=1`).
+

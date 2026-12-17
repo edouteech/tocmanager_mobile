@@ -7,10 +7,6 @@ from typing import Any, Dict, Optional
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.database import SessionLocal
-from app.models import VideoEvent
-from app.services.surveillance_clip_service import apply_rls_boutique
-from app.services.video_storage_service import read_clip_bytes
 from app.services.vlm_providers import VlmProvider, get_vlm_provider
 
 logger = logging.getLogger(__name__)
@@ -24,13 +20,21 @@ class VlmAnalysisResult:
     category: str
 
 
-def build_pos_prompt(event_type: str, metadata: Optional[Dict[str, Any]] = None) -> str:
+def build_pos_prompt(
+    event_type: str,
+    metadata: Optional[Dict[str, Any]] = None,
+    recognition_context: Optional[Dict[str, Any]] = None,
+) -> str:
     ctx_json = json.dumps(metadata or {}, ensure_ascii=False)
+    recog_line = ""
+    if recognition_context:
+        recog_line = f"Contexte reconnaissance locale : {json.dumps(recognition_context, ensure_ascii=False)}\n"
     return (
         "Tu es un assistant d'analyse de vidéosurveillance pour une boutique commerciale.\n"
         f"Type d'alerte POS : {event_type}\n"
         f"Contexte métier : {ctx_json}\n"
-        "Analyse ce clip court et réponds UNIQUEMENT par un objet JSON valide avec ces clés :\n"
+        f"{recog_line}"
+        "Analyse cette séquence et réponds UNIQUEMENT par un objet JSON valide avec ces clés :\n"
         '{"summary": "<résumé factuel court en français>", '
         '"confidence": <entier entre 0 et 100>, '
         '"category": "<suspicion_vol|anomalie_caisse|intrusion|ras>"}'
@@ -73,6 +77,7 @@ def analyze_clip_bytes(
     event_type: str,
     metadata: Optional[Dict[str, Any]] = None,
     provider: Optional[VlmProvider] = None,
+    recognition_context: Optional[Dict[str, Any]] = None,
 ) -> Optional[VlmAnalysisResult]:
     max_bytes = max(1, int(settings.SURVEILLANCE_VLM_MAX_MB)) * 1024 * 1024
     if not mp4_bytes or len(mp4_bytes) > max_bytes:
@@ -80,7 +85,7 @@ def analyze_clip_bytes(
         return None
 
     active_provider = provider or get_vlm_provider()
-    prompt = build_pos_prompt(event_type, metadata)
+    prompt = build_pos_prompt(event_type, metadata, recognition_context=recognition_context)
     try:
         raw_reply = active_provider.analyze_clip(
             mp4_bytes, prompt, timeout_s=max(5, int(settings.SURVEILLANCE_VLM_TIMEOUT_S))
@@ -101,37 +106,12 @@ def analyze_video_event_clip(
     provider: Optional[VlmProvider] = None,
     db_session: Optional[Session] = None,
 ) -> Optional[VlmAnalysisResult]:
-    """Run VLM analysis on a ready VideoEvent clip without mutating clip_status on failure."""
-    if not settings.SURVEILLANCE_VLM_ENABLED:
-        return None
+    """Delegate to the unified pre-recognition + CPU VLM pipeline."""
+    from app.services.alert_analysis_pipeline import analyze_video_event_pipeline
 
-    owns_session = db_session is None
-    db = db_session or SessionLocal()
-    try:
-        apply_rls_boutique(db, boutique_id)
-        ev = (
-            db.query(VideoEvent)
-            .filter(VideoEvent.id == event_id, VideoEvent.boutique_id == boutique_id)
-            .first()
-        )
-        if not ev or ev.clip_status != "ready" or not ev.clip_storage_key:
-            return None
-
-        mp4_bytes = read_clip_bytes(ev.clip_storage_key)
-        result = analyze_clip_bytes(
-            mp4_bytes, ev.event_type, ev.metadata_json or {}, provider=provider
-        )
-        if result is None:
-            return None
-
-        ev.ai_summary = result.summary
-        ev.ai_confidence = result.confidence
-        ev.ai_category = result.category
-        db.commit()
-        return result
-    except Exception as exc:
-        logger.warning("analyze_video_event_clip failed for event=%s: %s", event_id, exc)
-        return None
-    finally:
-        if owns_session:
-            db.close()
+    return analyze_video_event_pipeline(
+        event_id,
+        boutique_id,
+        provider=provider,
+        db_session=db_session,
+    )
