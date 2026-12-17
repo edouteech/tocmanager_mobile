@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.api import deps
@@ -9,6 +9,10 @@ from app.api.v1.endpoints.surveillance_clips import get_edge_node
 from app.core.database import get_db
 from app.models import EdgeNode, VideoRecording
 from app.schemas.surveillance_recording import VideoRecordingOut
+from app.services.alert_analysis_pipeline import (
+    analyze_video_event_pipeline,
+    should_schedule_event_analysis,
+)
 from app.services.tenant_context_service import TenantContext
 from app.services.video_recording_service import list_recordings, upsert_edge_recording_segment
 from app.services.video_recording_storage import build_recording_range_response
@@ -19,6 +23,7 @@ SURVEILLANCE_MANAGERS = ["owner", "store_admin", "manager"]
 
 @router.post("/edge/recordings/upload", response_model=Dict[str, Any])
 async def post_edge_recording_upload(
+    background_tasks: BackgroundTasks,
     stream_key: str = Form(...),
     started_at: datetime = Form(...),
     ended_at: Optional[datetime] = Form(None),
@@ -30,7 +35,7 @@ async def post_edge_recording_upload(
     db: Session = Depends(get_db),
 ):
     raw_bytes = await file.read()
-    return upsert_edge_recording_segment(
+    res = upsert_edge_recording_segment(
         db,
         node,
         stream_key=stream_key.strip(),
@@ -42,6 +47,11 @@ async def post_edge_recording_upload(
         recording_id=recording_id.strip() if recording_id else None,
         finalize=finalize,
     )
+    linked_ids = res.get("linked_event_ids") or []
+    if linked_ids and should_schedule_event_analysis(db, node.boutique_id):
+        for ev_id in linked_ids:
+            background_tasks.add_task(analyze_video_event_pipeline, ev_id, node.boutique_id)
+    return res
 
 
 @router.get("/recordings", response_model=List[VideoRecordingOut])

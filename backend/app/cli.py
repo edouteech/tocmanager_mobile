@@ -2,11 +2,13 @@ import argparse
 import json
 from pathlib import Path
 import sys
+from app.core.config import settings
 from app.core.database import SessionLocal, Base, engine
 from app.core.security import get_password_hash
 from app.models import User
-from app.services.clip_analysis_service import analyze_clip_bytes
+from app.services.clip_analysis_service import analyze_clip_bytes, build_pos_prompt, parse_vlm_response
 from app.services.subscription_lifecycle import sync_subscriptions_lifecycle
+from app.services.video_frame_extractor import compute_frame_timestamps, extract_frames_from_video_bytes
 from app.services.video_storage_service import validate_mp4_bytes
 from app.services.vlm_providers import get_vlm_provider
 
@@ -66,7 +68,8 @@ def main() -> int:
     clip_parser.add_argument("--file", required=True, help="Path to local .mp4 clip")
     clip_parser.add_argument("--event-type", required=True, help="POS event type (e.g. sale_refund)")
     clip_parser.add_argument("--context", default="{}", help="Optional JSON POS context")
-    clip_parser.add_argument("--provider", default=None, help="VLM provider (mock|gemini|claude)")
+    clip_parser.add_argument("--provider", default=None, help="VLM provider (mock|gemini|claude|local_ollama|local_openai)")
+    clip_parser.add_argument("--offset-seconds", type=float, default=0.0, help="Timestamp offset inside recording (seconds)")
 
     args = parser.parse_args()
     if args.command == "create-superadmin":
@@ -87,9 +90,16 @@ def main() -> int:
         raw_bytes = mp4_path.read_bytes()
         validate_mp4_bytes(raw_bytes, "video/mp4")
         ctx_data = json.loads(args.context)
-        result = analyze_clip_bytes(
-            raw_bytes, args.event_type, ctx_data, provider=get_vlm_provider(args.provider)
-        )
+        prov = get_vlm_provider(args.provider)
+        result = None
+        if hasattr(prov, "analyze_frames"):
+            ts_list = compute_frame_timestamps(args.offset_seconds, frames_count=settings.SURVEILLANCE_VLM_FRAMES_COUNT)
+            frames = extract_frames_from_video_bytes(raw_bytes, ts_list, max_width=settings.SURVEILLANCE_VLM_FRAME_WIDTH)
+            if frames:
+                raw_reply = prov.analyze_frames(frames, build_pos_prompt(args.event_type, ctx_data), settings.SURVEILLANCE_VLM_TIMEOUT_S)
+                result = parse_vlm_response(raw_reply)
+        if result is None:
+            result = analyze_clip_bytes(raw_bytes, args.event_type, ctx_data, provider=prov)
         if result is None:
             print("Error: VLM analysis failed or clip exceeded limit.", file=sys.stderr)
             return 1

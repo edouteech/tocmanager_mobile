@@ -112,7 +112,7 @@ def link_event_to_recording(
     return True
 
 
-def _backfill_unlinked_events(db: Session, rec: VideoRecording) -> int:
+def _backfill_unlinked_events(db: Session, rec: VideoRecording) -> List[str]:
     rec_start = normalize_utc(rec.started_at)
     rec_end = normalize_utc(rec.ended_at) if rec.ended_at is not None else None
     unlinked = (
@@ -125,7 +125,7 @@ def _backfill_unlinked_events(db: Session, rec: VideoRecording) -> int:
         )
         .all()
     )
-    linked = 0
+    linked_ids: List[str] = []
     for ev in unlinked:
         target = normalize_utc(ev.alert_timestamp or ev.started_at)
         if target < rec_start or (rec_end is not None and target > rec_end):
@@ -138,8 +138,8 @@ def _backfill_unlinked_events(db: Session, rec: VideoRecording) -> int:
             ClipRequest.video_event_id == ev.id, ClipRequest.status == "pending"
         ).all():
             req.status = "completed"
-        linked += 1
-    return linked
+        linked_ids.append(ev.id)
+    return linked_ids
 
 
 def upsert_edge_recording_segment(
@@ -194,11 +194,12 @@ def upsert_edge_recording_segment(
     rec.file_size_bytes = len(raw_bytes)
     rec.status = "ready" if finalize else "recording"
     db.flush()
-    linked_events = _backfill_unlinked_events(db, rec)
+    linked_ids = _backfill_unlinked_events(db, rec)
     db.commit()
     db.refresh(rec)
     payload = _serialize_recording(db, rec)
-    payload["linked_events"] = linked_events
+    payload["linked_events"] = len(linked_ids)
+    payload["linked_event_ids"] = linked_ids
     return payload
 
 
