@@ -57,7 +57,7 @@ class RtspSegmentRecorder:
             "-segment_format",
             "mp4",
             "-segment_format_options",
-            "movflags=+faststart",
+            "movflags=frag_keyframe+empty_moov+default_base_moof",
             "-reset_timestamps",
             "1",
             "-strftime",

@@ -195,11 +195,18 @@ def upsert_edge_recording_segment(
     rec.status = "ready" if finalize else "recording"
     db.flush()
     linked_ids = _backfill_unlinked_events(db, rec)
+    pending_ids = (
+        [r[0] for r in db.query(VideoEvent.id).filter(
+            VideoEvent.recording_id == rec.id, VideoEvent.boutique_id == node.boutique_id,
+            VideoEvent.ai_summary.is_(None), VideoEvent.review_status == "pending",
+        ).limit(20).all()] if finalize else []
+    )
     db.commit()
     db.refresh(rec)
     payload = _serialize_recording(db, rec)
     payload["linked_events"] = len(linked_ids)
     payload["linked_event_ids"] = linked_ids
+    payload["pending_analysis_event_ids"] = pending_ids
     return payload
 
 
