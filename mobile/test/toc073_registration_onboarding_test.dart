@@ -77,7 +77,7 @@ void main() {
     test('registerCredentials sends expected payload and returns token', () async {
       Map<String, dynamic>? capturedBody;
       final client = MockClient((request) async {
-        expect(request.url.path, endsWith('/public/auth/register-credentials'));
+        expect(request.url.path, endsWith('/saas/auth/register-credentials'));
         capturedBody = jsonDecode(request.body) as Map<String, dynamic>;
         return http.Response(
           jsonEncode({'access_token': 'onboarding-jwt'}),
@@ -102,6 +102,7 @@ void main() {
       String? capturedAuth;
       Map<String, dynamic>? capturedBody;
       final client = MockClient((request) async {
+        expect(request.url.path, endsWith('/saas/tenant/provision'));
         capturedAuth = request.headers['Authorization'];
         capturedBody = jsonDecode(request.body) as Map<String, dynamic>;
         return http.Response(
