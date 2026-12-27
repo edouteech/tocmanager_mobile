@@ -38,7 +38,7 @@ def paginate_sqlalchemy(
     serializer: Optional[Callable[[Any], Any]] = None,
 ) -> Dict[str, Any]:
     """Run count and slice on a SQLAlchemy query and wrap in standard envelope."""
-    total = int(query.count())
+    total = int(query.order_by(None).count())
     offset = compute_offset(page, limit)
     rows = query.offset(offset).limit(limit).all()
     items = [serializer(row) for row in rows] if serializer else rows
