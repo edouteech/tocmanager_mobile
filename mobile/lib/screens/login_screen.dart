@@ -4,6 +4,7 @@ import '../providers/auth_provider.dart';
 import '../providers/tenant_provider.dart';
 import '../services/audit_service.dart';
 import '../theme/app_theme.dart';
+import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -223,6 +224,21 @@ class _LoginScreenState extends State<LoginScreen> {
                         'Se Connecter',
                         style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                       ),
+              ),
+              const SizedBox(height: 20),
+              const Divider(color: AppColors.divider),
+              const SizedBox(height: 12),
+              Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  const Text('Vous n\'avez pas de compte ? ', style: TextStyle(fontSize: 13, color: AppColors.textMedium)),
+                  GestureDetector(
+                    key: const Key('login_create_account_link'),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RegisterScreen())),
+                    child: const Text('Créez un compte.', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                  ),
+                ],
               ),
             ],
           ),
