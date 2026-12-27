@@ -52,11 +52,13 @@ def push_master_entities(
     clients_balance_applied: Set[str] = set()
     suppliers_balance_applied: Set[str] = set()
 
+    failed_category_ids: Set[str] = set()
     for cat in payload.categories:
         try:
             with db.begin_nested():
                 existing = db.query(Category).filter(Category.sync_id == cat.sync_id).first()
                 if belongs_to_other_boutique(existing, boutique_id):
+                    failed_category_ids.add(cat.sync_id)
                     errors.append(f"Category {cat.sync_id}: cross-boutique access denied")
                     continue
                 if existing:
@@ -78,6 +80,7 @@ def push_master_entities(
                     ))
                 synced_uuids.append(cat.sync_id)
         except Exception as exc:
+            failed_category_ids.add(cat.sync_id)
             errors.append(f"Category {cat.sync_id}: {exc}")
 
     prod_count = db.query(Product).filter(Product.boutique_id == boutique_id, Product.deleted_at.is_(None)).count()
@@ -86,9 +89,11 @@ def push_master_entities(
             with db.begin_nested():
                 existing = db.query(Product).filter(Product.sync_id == prod.sync_id).first()
                 if belongs_to_other_boutique(existing, boutique_id):
-                    errors.append(f"Product {prod.sync_id}: cross-boutique access denied")
-                    continue
+                    errors.append(f"Product {prod.sync_id}: cross-boutique access denied"); continue
                 if prod.category_sync_id:
+                    if prod.category_sync_id in failed_category_ids:
+                        errors.append(f"Product {prod.sync_id}: DEFERRED_CATEGORY_DEPENDENCY ({prod.category_sync_id})")
+                        continue
                     cat_ok = db.query(Category.sync_id).filter(
                         Category.sync_id == prod.category_sync_id, Category.boutique_id == boutique_id
                     ).first()
