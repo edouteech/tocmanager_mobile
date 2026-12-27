@@ -89,7 +89,8 @@ def push_master_entities(
             with db.begin_nested():
                 existing = db.query(Product).filter(Product.sync_id == prod.sync_id).first()
                 if belongs_to_other_boutique(existing, boutique_id):
-                    errors.append(f"Product {prod.sync_id}: cross-boutique access denied"); continue
+                    errors.append(f"Product {prod.sync_id}: cross-boutique access denied")
+                    continue
                 if prod.category_sync_id:
                     if prod.category_sync_id in failed_category_ids:
                         errors.append(f"Product {prod.sync_id}: DEFERRED_CATEGORY_DEPENDENCY ({prod.category_sync_id})")
@@ -111,9 +112,7 @@ def push_master_entities(
                     existing.cost_price = prod.cost_price
                     existing.average_cost_price = prod.average_cost_price or 0.0
                     if payload.is_initial_sync or not touched:
-                        apply_pushed_product_stock(
-                            db, ctx, existing, prod.stock, prod.min_stock, prod.magasin_id
-                        )
+                        apply_pushed_product_stock(db, ctx, existing, prod.stock, prod.min_stock, prod.magasin_id)
                     existing.min_stock = prod.min_stock
                     existing.barcode = prod.barcode
                     existing.unit = prod.unit
