@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
-import { Camera, Trash2, Upload, AlertCircle, Loader2 } from 'lucide-react';
+import { Camera, Trash2, Upload, AlertCircle, Loader2, ImageOff } from 'lucide-react';
 import { uploadsApi } from '../../lib/api';
+import { resolveMediaUrl } from './ProductImage';
 
 interface ImageUploadInputProps {
   value?: string | null;
@@ -9,21 +10,6 @@ interface ImageUploadInputProps {
 }
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-
-const resolvePreviewSrc = (val: string): string => {
-  if (val.startsWith('http://') || val.startsWith('https://') || val.startsWith('data:')) {
-    return val;
-  }
-  const apiUrl = import.meta.env.VITE_API_URL as string | undefined;
-  if (val.startsWith('/') && apiUrl && apiUrl.startsWith('http')) {
-    try {
-      return `${new URL(apiUrl).origin}${val}`;
-    } catch {
-      return val;
-    }
-  }
-  return val;
-};
 
 export const ImageUploadInput: React.FC<ImageUploadInputProps> = ({
   value,
@@ -34,6 +20,8 @@ export const ImageUploadInput: React.FC<ImageUploadInputProps> = ({
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [failedPreviewSrc, setFailedPreviewSrc] = useState<string | null>(null);
+  const previewSrc = resolveMediaUrl(value);
 
   const processFile = (file: File) => {
     setError(null);
@@ -112,11 +100,22 @@ export const ImageUploadInput: React.FC<ImageUploadInputProps> = ({
 
       {value ? (
         <div className="relative group w-full h-36 rounded-2xl overflow-hidden border-2 border-brand-200 dark:border-brand-500/30 bg-slate-50 dark:bg-dark-700 flex items-center justify-center shadow-sm">
-          <img
-            src={resolvePreviewSrc(value)}
-            alt="Aperçu produit"
-            className="w-full h-full object-contain p-2"
-          />
+          {!previewSrc || failedPreviewSrc === previewSrc ? (
+            <div
+              data-testid="upload-preview-fallback"
+              className="flex flex-col items-center justify-center gap-1 text-slate-400 dark:text-slate-500 px-4 text-center"
+            >
+              <ImageOff className="w-6 h-6" />
+              <span className="text-xs font-medium">Image indisponible sur le serveur</span>
+            </div>
+          ) : (
+            <img
+              src={previewSrc}
+              alt="Aperçu produit"
+              className="w-full h-full object-contain p-2"
+              onError={() => setFailedPreviewSrc(previewSrc)}
+            />
+          )}
           <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
             <button
               type="button"
