@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:tocmanager/models/store_settings.dart';
 import 'package:tocmanager/screens/register_screen.dart';
 import 'package:tocmanager/services/registration_service.dart';
 import 'package:tocmanager/widgets/onboarding_tips_modal.dart';
@@ -36,8 +37,8 @@ void main() {
     test('rejects short password or mismatched confirmation', () {
       expect(
         RegistrationService.validatePasswordPair(
-          password: '123',
-          confirmation: '123',
+          password: '1234567',
+          confirmation: '1234567',
         ),
         isNotNull,
       );
@@ -55,6 +56,16 @@ void main() {
         ),
         isNull,
       );
+    });
+
+    test('StoreSettings defaults to Benin and XOF and preserves country in copyWith', () {
+      const defaults = StoreSettings();
+      expect(defaults.country, 'Bénin');
+      expect(defaults.currency, 'XOF');
+
+      final updated = defaults.copyWith(country: 'Togo');
+      expect(updated.country, 'Togo');
+      expect(updated.currency, 'XOF');
     });
 
     test('skipping config uses Benin, XOF, Magasin Principal, free plan and null phone', () {
@@ -173,10 +184,10 @@ void main() {
 
       expect(find.text('Sécurisez votre compte'), findsOneWidget);
 
-      await tester.enterText(find.byKey(const Key('register_password')), 'Secret1');
+      await tester.enterText(find.byKey(const Key('register_password')), 'Secret123');
       await tester.enterText(
         find.byKey(const Key('register_confirm_password')),
-        'Secret1',
+        'Secret123',
       );
       await tester.tap(find.byKey(const Key('register_step2_continue')));
       await tester.pumpAndSettle();

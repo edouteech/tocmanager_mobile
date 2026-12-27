@@ -22,7 +22,7 @@ interface RegisterStep1FormProps {
 const getPasswordStrength = (pwd: string): { label: string; score: number; color: string } => {
   if (!pwd) return { label: '', score: 0, color: 'bg-slate-200 dark:bg-dark-600' };
   let score = 0;
-  if (pwd.length >= 6) score += 1;
+  if (pwd.length >= 8) score += 1;
   if (pwd.length >= 10) score += 1;
   if (/[A-Z]/.test(pwd) && /[0-9]/.test(pwd)) score += 1;
   if (/[^A-Za-z0-9]/.test(pwd)) score += 1;
@@ -114,7 +114,7 @@ export const RegisterStep1Form: React.FC<RegisterStep1FormProps> = ({
           icon={<Lock className="w-4 h-4" />}
           type={showPwd ? 'text' : 'password'}
           required
-          placeholder="Minimum 6 caractères"
+          placeholder="Minimum 8 caractères"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           rightSlot={

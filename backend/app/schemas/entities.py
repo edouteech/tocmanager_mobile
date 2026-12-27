@@ -165,7 +165,8 @@ class CategoryResponse(CategoryBase):
 # --- Store Settings ---
 class StoreSettings(BaseModel):
     store_name: str = "TocManager Store"
-    currency: str = "FCFA"
+    currency: str = "XOF"
+    country: Optional[str] = None
     phone: Optional[str] = None
     email: Optional[str] = None
     address: Optional[str] = None

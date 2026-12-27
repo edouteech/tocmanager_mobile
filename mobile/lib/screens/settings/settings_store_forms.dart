@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../services/registration_service.dart';
 import '../../theme/app_theme.dart';
 import 'settings_section_card.dart';
 
@@ -9,6 +10,8 @@ class SettingsStoreProfileSection extends StatelessWidget {
   final TextEditingController emailCtrl;
   final TextEditingController addressCtrl;
   final TextEditingController footerCtrl;
+  final String selectedCountry;
+  final ValueChanged<String> onCountryChanged;
   final bool saving;
   final VoidCallback onSave;
 
@@ -20,6 +23,8 @@ class SettingsStoreProfileSection extends StatelessWidget {
     required this.emailCtrl,
     required this.addressCtrl,
     required this.footerCtrl,
+    required this.selectedCountry,
+    required this.onCountryChanged,
     required this.saving,
     required this.onSave,
   });
@@ -66,6 +71,22 @@ class SettingsStoreProfileSection extends StatelessWidget {
           controller: emailCtrl,
           keyboardType: TextInputType.emailAddress,
           decoration: const InputDecoration(labelText: 'Email', hintText: 'contact@magasin.com'),
+        ),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(
+          initialValue: selectedCountry,
+          decoration: const InputDecoration(labelText: 'Pays / Localisation'),
+          items: {
+            ...RegistrationService.supportedCountries,
+            selectedCountry,
+          }
+              .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+              .toList(),
+          onChanged: saving
+              ? null
+              : (val) {
+                  if (val != null) onCountryChanged(val);
+                },
         ),
         const SizedBox(height: 12),
         TextFormField(

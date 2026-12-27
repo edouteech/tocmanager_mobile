@@ -7,6 +7,7 @@ import '../providers/category_provider.dart';
 import '../providers/client_provider.dart';
 import '../providers/decaissement_provider.dart';
 import '../providers/product_provider.dart';
+import '../providers/settings_provider.dart';
 import '../providers/supplier_provider.dart';
 import '../providers/tenant_provider.dart';
 import '../providers/vente_provider.dart';
@@ -54,7 +55,9 @@ class _MainShellState extends State<MainShell> {
       if (context.read<TenantProvider>().consumeOpenConsolidatedReports()) {
         _navigate(9);
       }
-      unawaited(OnboardingTipsModal.showIfFirstTime(context));
+      final currentUserId = context.read<AuthProvider>().currentUser?.id;
+      unawaited(context.read<SettingsProvider>().syncFromServer());
+      unawaited(OnboardingTipsModal.showIfFirstTime(context, userId: currentUserId));
     });
     _syncSub = SyncService.onSyncCompleted.listen((_) => _reloadAllProviders());
     _planErrorSub = ApiClient.onPlanLimitError.listen((err) async {

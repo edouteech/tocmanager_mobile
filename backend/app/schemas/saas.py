@@ -130,7 +130,7 @@ class BoutiqueCreate(BaseModel):
     name: str
     company_name: Optional[str] = None
     currency: str = "XOF"
-    country: str = "Sénégal"
+    country: str = "Bénin"
     phone: Optional[str] = None
     email: Optional[str] = None
     address: Optional[str] = None
@@ -144,12 +144,19 @@ class RegisterCredentialsRequest(BaseModel):
     password: str
     phone: Optional[str] = None
 
+    @field_validator("password")
+    @classmethod
+    def check_password_length(cls, v: str) -> str:
+        if len(v) < 8:
+            raise ValueError("Le mot de passe doit contenir au moins 8 caractères.")
+        return v
+
 # Inscription Étape 2 (Onboarding entreprise & 1ère boutique)
 class ProvisionTenantRequest(BaseModel):
     boutique_name: str
     company_name: Optional[str] = None
     currency: str = "XOF"
-    country: str = "Sénégal"
+    country: str = "Bénin"
     phone: Optional[str] = None
     magasin_name: str = "Magasin Principal"
     plan_code: str = "free" # free, pro, enterprise

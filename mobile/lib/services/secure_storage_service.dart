@@ -162,14 +162,19 @@ class SecureStorageService {
     return val == 'true';
   }
 
+  static String _onboardingKey(String? userId) {
+    final cleaned = (userId ?? '').trim();
+    return cleaned.isNotEmpty ? '${_kOnboardingSeen}_$cleaned' : _kOnboardingSeen;
+  }
+
   /// Indique si le modal d'onboarding de première connexion a déjà été affiché
-  static Future<bool> hasSeenOnboarding() async {
-    final val = await _storage.read(key: _kOnboardingSeen);
+  static Future<bool> hasSeenOnboarding({String? userId}) async {
+    final val = await _storage.read(key: _onboardingKey(userId));
     return val == 'true';
   }
 
-  static Future<void> markOnboardingSeen() async {
-    await _storage.write(key: _kOnboardingSeen, value: 'true');
+  static Future<void> markOnboardingSeen({String? userId}) async {
+    await _storage.write(key: _onboardingKey(userId), value: 'true');
   }
 
   /// Déconnexion / purge de session

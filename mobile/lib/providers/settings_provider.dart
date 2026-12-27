@@ -8,7 +8,9 @@ import 'package:share_plus/share_plus.dart';
 import 'package:sqflite/sqflite.dart';
 import '../database/database_helper.dart';
 import '../models/store_settings.dart';
+import '../services/registration_service.dart';
 import '../services/secure_storage_service.dart';
+import '../services/settings_sync_service.dart';
 import '../services/sync_service.dart';
 
 export '../models/store_settings.dart';
@@ -42,10 +44,15 @@ class SettingsProvider extends ChangeNotifier {
         phone: map['store_phone'] ?? '',
         email: map['store_email'] ?? '',
         address: map['store_address'] ?? '',
+        country: map['store_country']?.isNotEmpty == true
+            ? map['store_country']!
+            : RegistrationService.defaultCountry,
         receiptFooter: map['store_footer']?.isNotEmpty == true
             ? map['store_footer']!
             : 'Merci de votre confiance !',
-        currency: map['store_currency']?.isNotEmpty == true ? map['store_currency']! : 'FCFA',
+        currency: map['store_currency']?.isNotEmpty == true
+            ? map['store_currency']!
+            : RegistrationService.defaultCurrency,
         enableAverageCostPrice: map['enable_average_cost_price'] == '1',
       );
     } catch (_) {
@@ -55,9 +62,7 @@ class SettingsProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> updateSettings(StoreSettings newSettings) async {
-    _settings = newSettings;
-    notifyListeners();
+  Future<void> _persistLocalSettings(StoreSettings newSettings) async {
     try {
       final db = await DatabaseHelper.instance.database;
       await db.execute(
@@ -68,6 +73,7 @@ class SettingsProvider extends ChangeNotifier {
         'store_phone': newSettings.phone,
         'store_email': newSettings.email,
         'store_address': newSettings.address,
+        'store_country': newSettings.country,
         'store_footer': newSettings.receiptFooter,
         'store_currency': newSettings.currency,
         'enable_average_cost_price': newSettings.enableAverageCostPrice ? '1' : '0',
@@ -80,6 +86,32 @@ class SettingsProvider extends ChangeNotifier {
         );
       }
     } catch (_) {}
+  }
+
+  Future<void> syncFromServer({
+    String? fallbackName,
+    String? fallbackCurrency,
+    String? fallbackCountry,
+    String? fallbackEmail,
+  }) async {
+    final remote = await SettingsSyncService.instance.fetchRemoteSettings(_settings);
+    final merged = remote ??
+        _settings.copyWith(
+          name: (fallbackName ?? '').trim().isNotEmpty ? fallbackName!.trim() : _settings.name,
+          currency: (fallbackCurrency ?? '').trim().isNotEmpty ? fallbackCurrency!.trim() : _settings.currency,
+          country: (fallbackCountry ?? '').trim().isNotEmpty ? fallbackCountry!.trim() : _settings.country,
+          email: (fallbackEmail ?? '').trim().isNotEmpty ? fallbackEmail!.trim() : _settings.email,
+        );
+    _settings = merged;
+    await _persistLocalSettings(merged);
+    notifyListeners();
+  }
+
+  Future<void> updateSettings(StoreSettings newSettings) async {
+    _settings = newSettings;
+    notifyListeners();
+    await _persistLocalSettings(newSettings);
+    await SettingsSyncService.instance.pushRemoteSettings(newSettings);
   }
 
   Future<String?> createSafetyBackup() async {

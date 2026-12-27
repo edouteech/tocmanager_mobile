@@ -9,6 +9,7 @@ import '../providers/product_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/supplier_provider.dart';
 import '../providers/vente_provider.dart';
+import '../services/registration_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
 import 'settings/settings_backup_danger_section.dart';
@@ -38,6 +39,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _restoring = false;
   bool _clearingData = false;
   bool _enableAverageCostPrice = false;
+  String _country = RegistrationService.defaultCountry;
 
   @override
   void initState() {
@@ -61,6 +63,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _addressCtrl.text = settings.address;
       _footerCtrl.text = settings.receiptFooter;
       _currencyCtrl.text = settings.currency;
+      _country = settings.country;
       _enableAverageCostPrice = settings.enableAverageCostPrice;
       _initialized = true;
     }
@@ -107,6 +110,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         phone: _phoneCtrl.text.trim(),
         email: _emailCtrl.text.trim(),
         address: _addressCtrl.text.trim(),
+        country: _country,
         receiptFooter: _footerCtrl.text.trim(),
         currency: _currencyCtrl.text.trim(),
         enableAverageCostPrice: _enableAverageCostPrice,
@@ -201,6 +205,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     emailCtrl: _emailCtrl,
                     addressCtrl: _addressCtrl,
                     footerCtrl: _footerCtrl,
+                    selectedCountry: _country,
+                    onCountryChanged: (val) => setState(() => _country = val),
                     saving: _saving,
                     onSave: () => _saveSettings(provider),
                   ),

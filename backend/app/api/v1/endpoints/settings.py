@@ -13,10 +13,11 @@ router = APIRouter()
 
 DEFAULT_SETTINGS = {
     "store_name": "TocManager Store",
-    "currency": "FCFA",
-    "phone": "+228 90 00 00 00",
-    "email": "contact@tocmanager.com",
-    "address": "Lomé, Togo",
+    "currency": "XOF",
+    "country": "Bénin",
+    "phone": "",
+    "email": "",
+    "address": "",
     "tax_rate": "0.0",
     "low_stock_threshold": "5.0",
     "rccm": "",
@@ -28,12 +29,10 @@ def _boutique_defaults(ctx: TenantContext) -> Dict[str, str]:
     base = dict(DEFAULT_SETTINGS)
     base["store_name"] = ctx.boutique.name or DEFAULT_SETTINGS["store_name"]
     base["currency"] = ctx.boutique.currency or DEFAULT_SETTINGS["currency"]
-    if ctx.boutique.phone:
-        base["phone"] = ctx.boutique.phone
-    if ctx.boutique.email:
-        base["email"] = ctx.boutique.email
-    if ctx.boutique.address:
-        base["address"] = ctx.boutique.address
+    base["country"] = ctx.boutique.country or DEFAULT_SETTINGS["country"]
+    base["phone"] = ctx.boutique.phone or ""
+    base["email"] = ctx.boutique.email or ""
+    base["address"] = ctx.boutique.address or ""
     return base
 
 
@@ -51,13 +50,14 @@ def get_store_settings(
     return StoreSettings(
         store_name=settings_dict.get("store_name", DEFAULT_SETTINGS["store_name"]),
         currency=settings_dict.get("currency", DEFAULT_SETTINGS["currency"]),
-        phone=settings_dict.get("phone"),
-        email=settings_dict.get("email"),
-        address=settings_dict.get("address"),
+        country=settings_dict.get("country") or ctx.boutique.country or DEFAULT_SETTINGS["country"],
+        phone=settings_dict.get("phone") or None,
+        email=settings_dict.get("email") or None,
+        address=settings_dict.get("address") or None,
         tax_rate=float(settings_dict.get("tax_rate", "0.0") or 0.0),
         low_stock_threshold=float(settings_dict.get("low_stock_threshold", "5.0") or 5.0),
-        rccm=settings_dict.get("rccm"),
-        nif=settings_dict.get("nif"),
+        rccm=settings_dict.get("rccm") or None,
+        nif=settings_dict.get("nif") or None,
     )
 
 
@@ -70,9 +70,11 @@ def update_store_settings(
     """Met à jour les paramètres propres à la boutique active."""
     current_user = ctx.user
     now = datetime.now(timezone.utc)
+    resolved_country = settings_in.country or ctx.boutique.country or DEFAULT_SETTINGS["country"]
     in_dict = {
         "store_name": settings_in.store_name,
         "currency": settings_in.currency,
+        "country": resolved_country,
         "phone": settings_in.phone or "",
         "email": settings_in.email or "",
         "address": settings_in.address or "",
@@ -94,6 +96,13 @@ def update_store_settings(
         else:
             db.add(StoreSetting(boutique_id=ctx.boutique.id, key=k, value=v, updated_at=now))
 
+    ctx.boutique.name = settings_in.store_name
+    ctx.boutique.currency = settings_in.currency
+    ctx.boutique.country = resolved_country
+    ctx.boutique.phone = settings_in.phone or None
+    ctx.boutique.email = settings_in.email or None
+    ctx.boutique.address = settings_in.address or None
+
     db.add(AuditLog(
         boutique_id=ctx.boutique.id,
         user_id=current_user.id,
@@ -105,4 +114,4 @@ def update_store_settings(
         created_at=now,
     ))
     db.commit()
-    return settings_in
+    return settings_in.model_copy(update={"country": resolved_country})

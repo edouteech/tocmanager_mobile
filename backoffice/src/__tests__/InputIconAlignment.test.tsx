@@ -134,9 +134,9 @@ describe('CSS cascade layer and IconInput alignment', () => {
     assertAlignedInput('Ex: Amadou Diallo');
     assertAlignedInput('amadou@boutique.com');
     assertAlignedInput('+221 77 000 00 00');
-    assertAlignedInput('Minimum 6 caractères', true);
+    assertAlignedInput('Minimum 8 caractères', true);
 
-    const pwdInput = screen.getByPlaceholderText('Minimum 6 caractères');
+    const pwdInput = screen.getByPlaceholderText('Minimum 8 caractères');
     expect(pwdInput).toHaveAttribute('type', 'password');
     fireEvent.click(screen.getByRole('button', { name: 'Afficher' }));
     expect(pwdInput).toHaveAttribute('type', 'text');
