@@ -82,43 +82,16 @@ class _LoginScreenState extends State<LoginScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 12),
+              const SizedBox(height: 20),
               Center(
-                child: Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryLight,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: const Icon(
-                    Icons.store_outlined,
-                    color: AppColors.primary,
-                    size: 34,
-                  ),
+                child: Image.asset(
+                  'assets/logo.png',
+                  key: const Key('login_brand_logo'),
+                  height: 42,
+                  semanticLabel: 'TocManager',
                 ),
               ),
-              const SizedBox(height: 16),
-              const Center(
-                child: Text(
-                  'TocManager Caisse',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.textDark,
-                  ),
-                ),
-              ),
-              const Center(
-                child: Text(
-                  'Authentification terminal caisse',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: AppColors.textMedium,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 36),
 
               // Error display
               if (auth.errorMessage != null)
