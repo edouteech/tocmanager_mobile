@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/sync_provider.dart';
-import '../services/sync_service.dart';
 import '../theme/app_theme.dart';
 
 class SyncQuarantineSheet extends StatefulWidget {
@@ -33,7 +32,7 @@ class _SyncQuarantineSheetState extends State<SyncQuarantineSheet> {
   }
 
   Future<void> _load() async {
-    final rows = await SyncService.instance.getQuarantinedItems();
+    final rows = await context.read<SyncProvider>().getQuarantinedItems();
     if (mounted) {
       setState(() {
         _items = rows;

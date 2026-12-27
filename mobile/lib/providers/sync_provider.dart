@@ -68,6 +68,10 @@ class SyncProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<List<Map<String, dynamic>>> getQuarantinedItems() {
+    return SyncService.instance.getQuarantinedItems();
+  }
+
   Future<void> retryAllQuarantined() async {
     await SyncService.instance.retryAllQuarantined();
     await refreshPendingCount();

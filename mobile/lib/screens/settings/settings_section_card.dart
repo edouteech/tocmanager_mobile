@@ -5,6 +5,7 @@ import '../../services/secure_storage_service.dart';
 import '../../services/sync_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_toast.dart';
+import '../../widgets/sync_quarantine_sheet.dart';
 import '../users_screen.dart';
 
 class SettingsSectionCard extends StatelessWidget {
@@ -99,32 +100,69 @@ class SettingsCloudSyncCard extends StatelessWidget {
         const SizedBox(height: 12),
         Consumer<SyncProvider>(
           builder: (context, syncProv, _) {
-            return Row(
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: syncProv.status == SyncStatus.syncing
-                        ? null
-                        : () async {
-                            await syncProv.syncNow();
-                            if (!context.mounted) return;
-                            if (syncProv.status == SyncStatus.synced) {
-                              AppToast.showSuccess(context, 'Synchronisation terminée avec succès');
-                            } else if (syncProv.status == SyncStatus.offline) {
-                              AppToast.showWarning(context, 'Appareil hors-ligne : synchronisation reportée');
-                            } else if (syncProv.status == SyncStatus.error) {
-                              AppToast.showError(context, 'Échec de la synchronisation avec le serveur');
-                            }
-                          },
-                    icon: const Icon(Icons.sync, size: 18),
-                    label: syncProv.status == SyncStatus.syncing
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Synchroniser maintenant'),
+                if (syncProv.quarantinedCount > 0) ...[
+                  Container(
+                    key: const Key('settings_quarantine_banner'),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: AppColors.dangerLight,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppColors.danger.withAlpha(60)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.report_problem_outlined, color: AppColors.danger, size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '${syncProv.quarantinedCount} élément(s) bloqué(s) en quarantaine',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.danger,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => SyncQuarantineSheet.show(context),
+                          child: const Text('Gérer'),
+                        ),
+                      ],
+                    ),
                   ),
+                  const SizedBox(height: 10),
+                ],
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: syncProv.status == SyncStatus.syncing
+                            ? null
+                            : () async {
+                                await syncProv.syncNow();
+                                if (!context.mounted) return;
+                                if (syncProv.status == SyncStatus.synced) {
+                                  AppToast.showSuccess(context, 'Synchronisation terminée avec succès');
+                                } else if (syncProv.status == SyncStatus.offline) {
+                                  AppToast.showWarning(context, 'Appareil hors-ligne : synchronisation reportée');
+                                } else if (syncProv.status == SyncStatus.error) {
+                                  AppToast.showError(context, 'Échec de la synchronisation avec le serveur');
+                                }
+                              },
+                        icon: const Icon(Icons.sync, size: 18),
+                        label: syncProv.status == SyncStatus.syncing
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Text('Synchroniser maintenant'),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             );
