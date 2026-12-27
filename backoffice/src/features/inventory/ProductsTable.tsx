@@ -1,8 +1,9 @@
 import React from 'react';
-import { AlertTriangle, CheckCircle, Edit2, Package, Tag, Trash2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle, Edit2, Tag, Trash2 } from 'lucide-react';
 import { Category, Product } from '../../types';
 import { formatFCFA } from '../../lib/formatters';
 import { useDensity } from '../../context/DensityContext';
+import { ProductImage } from '../../components/common/ProductImage';
 
 interface ProductsTableProps {
   products: Product[];
@@ -46,17 +47,13 @@ export const ProductsTable: React.FC<ProductsTableProps> = ({
                 <tr key={p.sync_id} className="hover:bg-brand-50/30 dark:hover:bg-dark-700/40 transition-colors">
                   <td className={`${tableClasses.td} font-bold text-slate-900 dark:text-white`}>
                     <div className="flex items-center gap-3">
-                      {p.image_path ? (
-                        <img
-                          src={p.image_path}
-                          alt={p.name}
-                          className="w-9 h-9 rounded-xl object-cover border border-slate-200 dark:border-dark-600 shadow-sm shrink-0"
-                        />
-                      ) : (
-                        <div className="w-9 h-9 rounded-xl bg-brand-50 dark:bg-brand-500/15 text-brand-600 dark:text-brand-400 flex items-center justify-center font-bold shrink-0">
-                          <Package className="w-4 h-4" />
-                        </div>
-                      )}
+                      <ProductImage
+                        src={p.image_path}
+                        alt={p.name}
+                        className="w-9 h-9 rounded-xl object-cover border border-slate-200 dark:border-dark-600 shadow-sm shrink-0"
+                        fallbackClassName="w-9 h-9 rounded-xl bg-brand-50 dark:bg-brand-500/15 text-brand-600 dark:text-brand-400 flex items-center justify-center font-bold shrink-0"
+                        iconClassName="w-4 h-4"
+                      />
                       <span className="truncate max-w-[220px]">{p.name}</span>
                     </div>
                   </td>

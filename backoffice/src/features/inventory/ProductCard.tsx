@@ -1,7 +1,8 @@
 import React from 'react';
-import { Package, Edit2, Trash2, AlertTriangle, CheckCircle, Tag } from 'lucide-react';
+import { Edit2, Trash2, AlertTriangle, CheckCircle, Tag } from 'lucide-react';
 import { Product } from '../../types';
 import { formatFCFA } from '../../lib/formatters';
+import { ProductImage } from '../../components/common/ProductImage';
 
 interface ProductCardProps {
   product: Product;
@@ -27,17 +28,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         {/* Top: Image/Icon & Stock Status Badge */}
         <div className="flex items-start justify-between gap-3 mb-3">
           <div className="flex items-center gap-3 min-w-0">
-            {product.image_path ? (
-              <img
-                src={product.image_path}
-                alt={product.name}
-                className="w-12 h-12 rounded-2xl object-cover border border-slate-200 dark:border-dark-600 shrink-0"
-              />
-            ) : (
-              <div className="w-12 h-12 rounded-2xl bg-brand-50 dark:bg-brand-500/15 border border-brand-200 dark:border-brand-500/30 flex items-center justify-center shrink-0 text-brand-600 dark:text-brand-400">
-                <Package className="w-6 h-6" />
-              </div>
-            )}
+            <ProductImage
+              src={product.image_path}
+              alt={product.name}
+              className="w-12 h-12 rounded-2xl object-cover border border-slate-200 dark:border-dark-600 shrink-0"
+              fallbackClassName="w-12 h-12 rounded-2xl bg-brand-50 dark:bg-brand-500/15 border border-brand-200 dark:border-brand-500/30 flex items-center justify-center shrink-0 text-brand-600 dark:text-brand-400"
+              iconClassName="w-6 h-6"
+            />
             <div className="min-w-0">
               <h4 className="font-bold text-sm text-[#1C2B3A] dark:text-white truncate">
                 {product.name}

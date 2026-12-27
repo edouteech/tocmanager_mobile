@@ -3,6 +3,7 @@ import { Search, Plus } from 'lucide-react';
 import { Category, Product } from '../../types';
 import { formatFCFA } from '../../lib/formatters';
 import { IconInput } from '../../components/common/IconInput';
+import { ProductImage } from '../../components/common/ProductImage';
 
 export interface PosCartItem {
   product: Product;
@@ -103,13 +104,12 @@ export const PosProductCatalog: React.FC<PosProductCatalogProps> = ({
                 </span>
               )}
               <div className="flex gap-2.5 items-start">
-                {p.image_path ? (
-                  <img
-                    src={p.image_path}
-                    alt={p.name}
-                    className="w-10 h-10 rounded-xl object-cover border border-slate-200 dark:border-dark-600 shrink-0 shadow-sm"
-                  />
-                ) : null}
+                <ProductImage
+                  src={p.image_path}
+                  alt={p.name}
+                  className="w-10 h-10 rounded-xl object-cover border border-slate-200 dark:border-dark-600 shrink-0 shadow-sm"
+                  hideFallback
+                />
                 <div className="min-w-0 flex-1">
                   <h5 className="font-bold text-xs text-slate-900 dark:text-white line-clamp-2 leading-tight">
                     {p.name}
