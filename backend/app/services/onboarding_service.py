@@ -165,6 +165,7 @@ def provision_initial_tenant(
         currency=payload.currency,
         country=payload.country,
         phone=payload.phone,
+        email=current_user.email,
         owner_user_id=current_user.id,
         has_used_trial=trial_active,
         is_active=True,

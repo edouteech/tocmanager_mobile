@@ -17,7 +17,8 @@ export const SettingsPage: React.FC = () => {
 
   const [form, setForm] = useState<StoreSettings>({
     store_name: 'TocManager Store',
-    currency: 'FCFA',
+    currency: 'XOF',
+    country: 'Bénin',
     phone: '',
     email: '',
     address: '',

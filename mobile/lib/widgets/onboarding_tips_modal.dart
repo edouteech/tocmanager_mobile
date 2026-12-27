@@ -58,15 +58,18 @@ class OnboardingTipsModal extends StatefulWidget {
     ),
   ];
 
-  static Future<void> showIfFirstTime(BuildContext context) async {
-    final seen = await SecureStorageService.hasSeenOnboarding();
+  static Future<void> showIfFirstTime(
+    BuildContext context, {
+    String? userId,
+  }) async {
+    final seen = await SecureStorageService.hasSeenOnboarding(userId: userId);
     if (seen || !context.mounted) return;
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (_) => const OnboardingTipsModal(),
     );
-    await SecureStorageService.markOnboardingSeen();
+    await SecureStorageService.markOnboardingSeen(userId: userId);
   }
 
   @override

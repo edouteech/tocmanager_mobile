@@ -21,7 +21,7 @@ describe('RegisterPage', () => {
       </MemoryRouter>
     );
 
-  it('blocks step 1 when password has fewer than 6 characters', async () => {
+  it('blocks step 1 when password has fewer than 8 characters', async () => {
     renderPage();
     fireEvent.change(screen.getByPlaceholderText('Ex: Amadou Diallo'), {
       target: { value: 'Amadou Diallo' },
@@ -29,13 +29,13 @@ describe('RegisterPage', () => {
     fireEvent.change(screen.getByPlaceholderText('amadou@boutique.com'), {
       target: { value: 'amadou@toc.com' },
     });
-    fireEvent.change(screen.getByPlaceholderText('Minimum 6 caractères'), {
-      target: { value: '12345' },
+    fireEvent.change(screen.getByPlaceholderText('Minimum 8 caractères'), {
+      target: { value: '1234567' },
     });
     fireEvent.click(screen.getByRole('button', { name: /Continuer vers mon Entreprise/i }));
 
     expect(
-      await screen.findByText(/Le mot de passe doit comporter au moins 6 caractères\./i)
+      await screen.findByText(/Le mot de passe doit comporter au moins 8 caractères\./i)
     ).toBeInTheDocument();
   });
 
@@ -47,7 +47,7 @@ describe('RegisterPage', () => {
     fireEvent.change(screen.getByPlaceholderText('amadou@boutique.com'), {
       target: { value: 'amadou@toc.com' },
     });
-    fireEvent.change(screen.getByPlaceholderText('Minimum 6 caractères'), {
+    fireEvent.change(screen.getByPlaceholderText('Minimum 8 caractères'), {
       target: { value: 'Secret123' },
     });
     fireEvent.click(screen.getByRole('button', { name: /Continuer vers mon Entreprise/i }));
@@ -57,7 +57,7 @@ describe('RegisterPage', () => {
     ).toBeInTheDocument();
   });
 
-  it('registers normalized credentials and transitions to step 2', async () => {
+  it('registers normalized credentials and transitions to step 2 with default Benin country', async () => {
     const regSpy = vi.spyOn(saasApi, 'registerCredentials').mockResolvedValue({
       access_token: 'step1-jwt',
       token_type: 'bearer',
@@ -71,7 +71,7 @@ describe('RegisterPage', () => {
     fireEvent.change(screen.getByPlaceholderText('amadou@boutique.com'), {
       target: { value: 'AMADOU@Toc.Com' },
     });
-    fireEvent.change(screen.getByPlaceholderText('Minimum 6 caractères'), {
+    fireEvent.change(screen.getByPlaceholderText('Minimum 8 caractères'), {
       target: { value: 'Secret123' },
     });
     fireEvent.click(screen.getByRole('checkbox'));
@@ -87,5 +87,6 @@ describe('RegisterPage', () => {
     });
     expect(localStorage.getItem('toc_access_token')).toBe('step1-jwt');
     expect(await screen.findByText(/Configurez votre Entreprise/i)).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Bénin')).toBeInTheDocument();
   });
 });

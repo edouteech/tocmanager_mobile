@@ -66,8 +66,8 @@ class RegistrationService {
     required String password,
     required String confirmation,
   }) {
-    if (password.length < 6) {
-      return 'Le mot de passe doit contenir au moins 6 caractères.';
+    if (password.length < 8) {
+      return 'Le mot de passe doit contenir au moins 8 caractères.';
     }
     if (password != confirmation) {
       return 'Les deux mots de passe ne correspondent pas.';

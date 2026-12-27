@@ -86,18 +86,33 @@ export const StoreProfileForm: React.FC<StoreProfileFormProps> = ({
         </div>
       </div>
 
-      <div>
-        <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
-          Adresse géographique
-        </label>
-        <IconInput
-          icon={<MapPin className="w-4 h-4" />}
-          iconClassName="text-slate-400"
-          type="text"
-          value={form.address || ''}
-          onChange={(e) => onChange({ ...form, address: e.target.value })}
-          placeholder="Rue, Quartier, Ville, Pays"
-        />
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+            Pays / Localisation
+          </label>
+          <input
+            type="text"
+            value={form.country || ''}
+            onChange={(e) => onChange({ ...form, country: e.target.value })}
+            placeholder="Bénin"
+            className="input-toc"
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+            Adresse géographique
+          </label>
+          <IconInput
+            icon={<MapPin className="w-4 h-4" />}
+            iconClassName="text-slate-400"
+            type="text"
+            value={form.address || ''}
+            onChange={(e) => onChange({ ...form, address: e.target.value })}
+            placeholder="Rue, Quartier, Ville, Pays"
+          />
+        </div>
       </div>
     </div>
 

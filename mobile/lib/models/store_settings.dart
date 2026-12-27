@@ -3,6 +3,7 @@ class StoreSettings {
   final String phone;
   final String email;
   final String address;
+  final String country;
   final String receiptFooter;
   final String currency;
   final bool enableAverageCostPrice;
@@ -12,8 +13,9 @@ class StoreSettings {
     this.phone = '',
     this.email = '',
     this.address = '',
+    this.country = 'Bénin',
     this.receiptFooter = 'Merci de votre confiance !',
-    this.currency = 'FCFA',
+    this.currency = 'XOF',
     this.enableAverageCostPrice = false,
   });
 
@@ -22,6 +24,7 @@ class StoreSettings {
     String? phone,
     String? email,
     String? address,
+    String? country,
     String? receiptFooter,
     String? currency,
     bool? enableAverageCostPrice,
@@ -31,6 +34,7 @@ class StoreSettings {
       phone: phone ?? this.phone,
       email: email ?? this.email,
       address: address ?? this.address,
+      country: country ?? this.country,
       receiptFooter: receiptFooter ?? this.receiptFooter,
       currency: currency ?? this.currency,
       enableAverageCostPrice:

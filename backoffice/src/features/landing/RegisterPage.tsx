@@ -26,7 +26,7 @@ export const RegisterPage: React.FC = () => {
   const [boutiqueName, setBoutiqueName] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [currency, setCurrency] = useState('XOF');
-  const [country, setCountry] = useState('Sénégal');
+  const [country, setCountry] = useState('Bénin');
   const [magasinName, setMagasinName] = useState('Magasin Principal');
   const [selectedPlan, setSelectedPlan] = useState(initialPlan);
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>(initialCycle);
@@ -59,8 +59,8 @@ export const RegisterPage: React.FC = () => {
       setError('Veuillez remplir tous les champs obligatoires.');
       return;
     }
-    if (password.length < 6) {
-      setError('Le mot de passe doit comporter au moins 6 caractères.');
+    if (password.length < 8) {
+      setError('Le mot de passe doit comporter au moins 8 caractères.');
       return;
     }
     if (!acceptTerms) {
@@ -109,7 +109,7 @@ export const RegisterPage: React.FC = () => {
         boutique_name: boutiqueName.trim(),
         company_name: companyName.trim() || boutiqueName.trim(),
         currency,
-        country: country.trim() || 'Sénégal',
+        country: country.trim() || 'Bénin',
         phone: phone.trim() || undefined,
         magasin_name: magasinName.trim() || 'Magasin Principal',
         plan_code: selectedPlan,

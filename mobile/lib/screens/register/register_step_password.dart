@@ -31,10 +31,10 @@ class _RegisterStepPasswordState extends State<RegisterStepPassword> {
   bool _obscureConfirm = true;
 
   int _passwordStrength(String value) {
-    if (value.length < 6) return 1;
+    if (value.length < 8) return 1;
     final hasUpper = RegExp(r'[A-Z]').hasMatch(value);
     final hasDigit = RegExp(r'[0-9]').hasMatch(value);
-    if (value.length >= 8 && hasUpper && hasDigit) return 3;
+    if (hasUpper && hasDigit) return 3;
     return 2;
   }
 
@@ -110,7 +110,7 @@ class _RegisterStepPasswordState extends State<RegisterStepPassword> {
             obscure: _obscurePassword,
             onToggle: () =>
                 setState(() => _obscurePassword = !_obscurePassword),
-            hint: 'Minimum 6 caractères',
+            hint: 'Minimum 8 caractères',
           ),
         ),
         const SizedBox(height: 6),

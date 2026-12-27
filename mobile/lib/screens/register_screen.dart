@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
+import '../providers/settings_provider.dart';
 import '../providers/tenant_provider.dart';
 import '../services/registration_service.dart';
 import 'register/register_step_boutique.dart';
@@ -134,6 +135,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _errorMessage = null;
     });
 
+    final auth = context.read<AuthProvider>();
+    final tenant = context.read<TenantProvider>();
+    final settings = context.read<SettingsProvider>();
     try {
       final result = await _registrationService.provisionBoutique(
         onboardingToken: token,
@@ -144,12 +148,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
         magasinName: _magasinController.text,
         phone: _phoneController.text,
       );
-      if (!mounted) return;
 
-      final auth = context.read<AuthProvider>();
-      final tenant = context.read<TenantProvider>();
-      await auth.checkInitialSession();
       await tenant.initializeForUser(result.user);
+      await settings.syncFromServer(
+        fallbackName: _boutiqueController.text.trim(),
+        fallbackCurrency: skippedConfiguration
+            ? RegistrationService.defaultCurrency
+            : _selectedCurrency,
+        fallbackCountry: skippedConfiguration
+            ? RegistrationService.defaultCountry
+            : _selectedCountry,
+        fallbackEmail: _emailController.text.trim().toLowerCase(),
+      );
+      await auth.checkInitialSession();
 
       if (mounted && Navigator.canPop(context)) {
         Navigator.of(context).popUntil((route) => route.isFirst);

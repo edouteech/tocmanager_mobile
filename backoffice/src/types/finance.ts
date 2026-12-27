@@ -30,6 +30,7 @@ export interface Decaissement {
 export interface StoreSettings {
   store_name: string;
   currency: string;
+  country?: string | null;
   phone?: string | null;
   email?: string | null;
   address?: string | null;

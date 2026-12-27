@@ -1,6 +1,7 @@
 from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.api import deps
 from app.core.database import get_db
@@ -30,11 +31,12 @@ router = APIRouter()
 
 
 def _execute_login(login_data: LoginRequest, db: Session) -> Token:
+    ident = login_data.username_or_email.strip().lower()
     user = (
         db.query(User)
         .filter(
-            (User.username == login_data.username_or_email)
-            | (User.email == login_data.username_or_email)
+            (func.lower(User.username) == ident)
+            | (func.lower(User.email) == ident)
         )
         .first()
     )
