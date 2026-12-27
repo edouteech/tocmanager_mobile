@@ -10,6 +10,9 @@ class SyncProvider extends ChangeNotifier {
   int _pendingCount = 0;
   int get pendingCount => _pendingCount;
 
+  int _quarantinedCount = 0;
+  int get quarantinedCount => _quarantinedCount;
+
   bool _isOnline = NetworkService.instance.isOnline;
   bool get isOnline => _isOnline;
 
@@ -61,7 +64,27 @@ class SyncProvider extends ChangeNotifier {
 
   Future<void> refreshPendingCount() async {
     _pendingCount = await SyncService.instance.getPendingQueueCount();
+    _quarantinedCount = await SyncService.instance.getQuarantinedQueueCount();
     notifyListeners();
+  }
+
+  Future<List<Map<String, dynamic>>> getQuarantinedItems() {
+    return SyncService.instance.getQuarantinedItems();
+  }
+
+  Future<void> retryAllQuarantined() async {
+    await SyncService.instance.retryAllQuarantined();
+    await refreshPendingCount();
+  }
+
+  Future<void> retryQuarantinedItem(int id) async {
+    await SyncService.instance.retryQuarantinedItem(id);
+    await refreshPendingCount();
+  }
+
+  Future<void> deleteQuarantinedItem(int id) async {
+    await SyncService.instance.deleteQuarantinedItem(id);
+    await refreshPendingCount();
   }
 
   Future<void> syncNow() async {
