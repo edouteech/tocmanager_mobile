@@ -8,6 +8,14 @@ import 'sync_parsers.dart';
 class SyncPushService {
   static const int maxAttempts = 5;
   static const Duration pushTimeout = Duration(seconds: 60);
+  static const String deferredDependencyMarker = 'DEFERRED_CATEGORY_DEPENDENCY';
+
+  static String? _findErrorForEntity(List<String> errorsList, String uuid) {
+    for (final err in errorsList) {
+      if (err.contains(uuid)) return err;
+    }
+    return null;
+  }
 
   static Future<void> pushPendingQueue(String baseUrl) async {
     final uri = Uri.parse('$baseUrl/sync/push');
@@ -63,7 +71,7 @@ class SyncPushService {
     final resData = jsonDecode(response.body) as Map<String, dynamic>;
     final syncedSet = ((resData['synced_uuids'] as List<dynamic>?) ?? []).map((e) => e.toString()).toSet();
     final errorsList = ((resData['errors'] as List<dynamic>?) ?? []).map((e) => e.toString()).toList();
-    final errMsg = errorsList.isNotEmpty ? errorsList.first : 'Rejected by server';
+    final fallbackErr = errorsList.isNotEmpty ? errorsList.first : 'Rejected by server';
 
     await db.transaction((txn) async {
       for (final item in items) {
@@ -78,11 +86,14 @@ class SyncPushService {
           }
         } else {
           attemptedThisRun.add(rowId);
-          final nextAttempts = ((item['attempts'] as int?) ?? 0) + 1;
-          final status = nextAttempts >= maxAttempts ? 'quarantined' : 'pending';
+          final itemErr = _findErrorForEntity(errorsList, uuid) ?? fallbackErr;
+          final isDeferred = itemErr.contains(deferredDependencyMarker);
+          final currentAttempts = (item['attempts'] as int?) ?? 0;
+          final nextAttempts = isDeferred ? currentAttempts : currentAttempts + 1;
+          final status = (!isDeferred && nextAttempts >= maxAttempts) ? 'quarantined' : 'pending';
           await txn.update(
             'sync_queue',
-            {'attempts': nextAttempts, 'status': status, 'last_error': errMsg},
+            {'attempts': nextAttempts, 'status': status, 'last_error': itemErr},
             where: 'id = ?',
             whereArgs: [rowId],
           );

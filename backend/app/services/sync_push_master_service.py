@@ -52,11 +52,13 @@ def push_master_entities(
     clients_balance_applied: Set[str] = set()
     suppliers_balance_applied: Set[str] = set()
 
+    failed_category_ids: Set[str] = set()
     for cat in payload.categories:
         try:
             with db.begin_nested():
                 existing = db.query(Category).filter(Category.sync_id == cat.sync_id).first()
                 if belongs_to_other_boutique(existing, boutique_id):
+                    failed_category_ids.add(cat.sync_id)
                     errors.append(f"Category {cat.sync_id}: cross-boutique access denied")
                     continue
                 if existing:
@@ -78,6 +80,7 @@ def push_master_entities(
                     ))
                 synced_uuids.append(cat.sync_id)
         except Exception as exc:
+            failed_category_ids.add(cat.sync_id)
             errors.append(f"Category {cat.sync_id}: {exc}")
 
     prod_count = db.query(Product).filter(Product.boutique_id == boutique_id, Product.deleted_at.is_(None)).count()
@@ -89,6 +92,9 @@ def push_master_entities(
                     errors.append(f"Product {prod.sync_id}: cross-boutique access denied")
                     continue
                 if prod.category_sync_id:
+                    if prod.category_sync_id in failed_category_ids:
+                        errors.append(f"Product {prod.sync_id}: DEFERRED_CATEGORY_DEPENDENCY ({prod.category_sync_id})")
+                        continue
                     cat_ok = db.query(Category.sync_id).filter(
                         Category.sync_id == prod.category_sync_id, Category.boutique_id == boutique_id
                     ).first()
@@ -106,9 +112,7 @@ def push_master_entities(
                     existing.cost_price = prod.cost_price
                     existing.average_cost_price = prod.average_cost_price or 0.0
                     if payload.is_initial_sync or not touched:
-                        apply_pushed_product_stock(
-                            db, ctx, existing, prod.stock, prod.min_stock, prod.magasin_id
-                        )
+                        apply_pushed_product_stock(db, ctx, existing, prod.stock, prod.min_stock, prod.magasin_id)
                     existing.min_stock = prod.min_stock
                     existing.barcode = prod.barcode
                     existing.unit = prod.unit
