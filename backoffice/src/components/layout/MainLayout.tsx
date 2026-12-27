@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { Suspense, useEffect } from 'react';
 import { Outlet } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Sidebar } from './Sidebar';
@@ -9,6 +9,7 @@ import { PinLockModal } from '../common/PinLockModal';
 import { UpgradePlanModal } from '../common/UpgradePlanModal';
 import { SelectMagasinPromptModal } from '../common/SelectMagasinPromptModal';
 import { ImpersonationBanner } from '../common/ImpersonationBanner';
+import { PageContentSkeleton } from '../common/PageContentSkeleton';
 
 export const MainLayout: React.FC = () => {
   const { isOpen, close } = useSidebar();
@@ -75,7 +76,9 @@ export const MainLayout: React.FC = () => {
         <ImpersonationBanner />
         <Header />
         <main className="flex-1 overflow-y-auto p-3 sm:p-5 lg:p-8">
-          <Outlet />
+          <Suspense fallback={<PageContentSkeleton />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
 

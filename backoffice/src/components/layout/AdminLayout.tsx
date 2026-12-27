@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { Suspense, useEffect } from 'react';
 import { Outlet, NavLink, Link, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -20,6 +20,7 @@ import { useDensity } from '../../context/DensityContext';
 import { useSidebar } from '../../context/SidebarContext';
 import { BrandLogo } from '../common/BrandLogo';
 import { SurfaceLink } from '../common/SurfaceLink';
+import { PageContentSkeleton } from '../common/PageContentSkeleton';
 
 interface AdminNavItem {
   to: string;
@@ -219,7 +220,9 @@ export const AdminLayout: React.FC = () => {
         </header>
 
         <main className="p-4 sm:p-6 lg:p-8 flex-1">
-          <Outlet />
+          <Suspense fallback={<PageContentSkeleton />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
     </div>
