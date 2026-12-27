@@ -16,6 +16,7 @@ class SecureStorageService {
   static const _kCurrentBoutiqueId = 'toc_current_boutique_id';
   static const _kCurrentMagasinId = 'toc_current_magasin_id';
   static const _kConsolidatedMode = 'toc_consolidated_mode';
+  static const _kOnboardingSeen = 'toc_onboarding_seen';
 
   /// URL unique de l'API, surchargeable au build via --dart-define=API_URL=...
   static const String apiUrl = String.fromEnvironment(
@@ -159,6 +160,16 @@ class SecureStorageService {
   static Future<bool> isConsolidatedMode() async {
     final val = await _storage.read(key: _kConsolidatedMode);
     return val == 'true';
+  }
+
+  /// Indique si le modal d'onboarding de première connexion a déjà été affiché
+  static Future<bool> hasSeenOnboarding() async {
+    final val = await _storage.read(key: _kOnboardingSeen);
+    return val == 'true';
+  }
+
+  static Future<void> markOnboardingSeen() async {
+    await _storage.write(key: _kOnboardingSeen, value: 'true');
   }
 
   /// Déconnexion / purge de session

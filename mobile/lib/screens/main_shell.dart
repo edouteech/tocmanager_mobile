@@ -14,6 +14,7 @@ import '../services/api_client.dart';
 import '../services/sync_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_drawer.dart';
+import '../widgets/onboarding_tips_modal.dart';
 import '../widgets/plan_upsell_dialog.dart';
 import 'approvisionnement_screen.dart';
 import 'audit_logs_screen.dart';
@@ -53,6 +54,7 @@ class _MainShellState extends State<MainShell> {
       if (context.read<TenantProvider>().consumeOpenConsolidatedReports()) {
         _navigate(9);
       }
+      unawaited(OnboardingTipsModal.showIfFirstTime(context));
     });
     _syncSub = SyncService.onSyncCompleted.listen((_) => _reloadAllProviders());
     _planErrorSub = ApiClient.onPlanLimitError.listen((err) async {
