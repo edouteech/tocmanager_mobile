@@ -111,7 +111,7 @@ class RegistrationService {
     required String password,
   }) async {
     final baseUrl = await SecureStorageService.getServerUrl();
-    final uri = Uri.parse('$baseUrl/public/auth/register-credentials');
+    final uri = Uri.parse('$baseUrl/saas/auth/register-credentials');
     final body = jsonEncode({
       'full_name': boutiqueName.trim(),
       'username_or_email': email.trim(),
@@ -140,7 +140,7 @@ class RegistrationService {
     bool persistSession = true,
   }) async {
     final baseUrl = await SecureStorageService.getServerUrl();
-    final uri = Uri.parse('$baseUrl/public/tenant/provision');
+    final uri = Uri.parse('$baseUrl/saas/tenant/provision');
     final payload = buildProvisionPayload(
       boutiqueName: boutiqueName,
       skippedConfiguration: skippedConfiguration,
