@@ -163,7 +163,7 @@ class SyncService {
   Future<List<Map<String, dynamic>>> getQuarantinedItems() async {
     try {
       final db = await DatabaseHelper.instance.database;
-      return db.query(
+      return await db.query(
         'sync_queue',
         where: "status = 'quarantined'",
         orderBy: 'id DESC',
