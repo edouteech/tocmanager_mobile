@@ -5,8 +5,6 @@ from sqlalchemy import event
 from app.core.database import engine
 from app.main import app
 
-client = TestClient(app)
-
 
 def _create_owner_headers(tc: TestClient):
     tag = uuid.uuid4().hex[:8]
