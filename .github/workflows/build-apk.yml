@@ -102,12 +102,35 @@ jobs:
           flutter clean
           flutter pub get
 
+      - name: Configurer le keystore Android (Release)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "ANDROID_KEYSTORE_BASE64 absent : build signe avec la cle debug."
+            exit 0
+          fi
+          if [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "ERREUR: Secrets Android incomplets (password/alias manquant)."
+            exit 1
+          fi
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > mobile/android/app/tocmanager-release.jks
+          cat > mobile/android/key.properties <<EOF
+          storePassword=${ANDROID_KEYSTORE_PASSWORD}
+          keyPassword=${ANDROID_KEY_PASSWORD}
+          keyAlias=${ANDROID_KEY_ALIAS}
+          storeFile=tocmanager-release.jks
+          EOF
+
       - name: Build Android APK (Release)
         working-directory: mobile
         env:
           API_URL: ${{ vars.API_URL }}
         run: |
-          flutter build apk --release --dart-define=API_URL=${API_URL:-https://api.tocmanager.locarapide.com/api/v1}
+          flutter build apk --release --build-number=${{ github.run_number }} --dart-define=API_URL=${API_URL:-https://api.tocmanager.locarapide.com/api/v1}
 
       - name: Preparer l'APK pour l'export
         run: |
@@ -125,6 +148,10 @@ jobs:
             fi
           fi
           ls -lh tocmanager.apk
+
+      - name: Nettoyer les fichiers keystore temporaires
+        if: always()
+        run: rm -f mobile/android/app/tocmanager-release.jks mobile/android/key.properties
 
       - name: Sauvegarder l'APK dans les artefacts GitHub Actions
         uses: actions/upload-artifact@v4
