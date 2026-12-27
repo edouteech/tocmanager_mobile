@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../providers/sync_provider.dart';
 import '../services/sync_service.dart';
 import '../theme/app_theme.dart';
+import 'sync_quarantine_sheet.dart';
 
 class SyncStatusBadge extends StatelessWidget {
   const SyncStatusBadge({super.key});
@@ -111,17 +112,27 @@ class SyncStatusBadge extends StatelessWidget {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text('Ventes en attente d\'envoi', style: TextStyle(fontSize: 12, color: AppColors.textMedium)),
+                            const Text('Opérations en attente d\'envoi', style: TextStyle(fontSize: 12, color: AppColors.textMedium)),
                             Text(
                               '${sync.pendingCount}',
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.textDark,
-                              ),
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textDark),
                             ),
                           ],
                         ),
+                        if (sync.quarantinedCount > 0) ...[
+                          const Divider(height: 16),
+                          InkWell(
+                            key: const Key('sync_open_quarantine'),
+                            onTap: () => SyncQuarantineSheet.show(ctx),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text('Éléments bloqués (voir)', style: TextStyle(fontSize: 12, color: AppColors.danger, fontWeight: FontWeight.w600)),
+                                Text('${sync.quarantinedCount}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.danger)),
+                              ],
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),

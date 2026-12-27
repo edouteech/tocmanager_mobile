@@ -159,4 +159,46 @@ class SyncService {
       return 0;
     }
   }
+
+  Future<List<Map<String, dynamic>>> getQuarantinedItems() async {
+    try {
+      final db = await DatabaseHelper.instance.database;
+      return db.query(
+        'sync_queue',
+        where: "status = 'quarantined'",
+        orderBy: 'id DESC',
+      );
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> retryQuarantinedItem(int rowId) async {
+    final db = await DatabaseHelper.instance.database;
+    await db.update(
+      'sync_queue',
+      {'status': 'pending', 'attempts': 0, 'last_error': null},
+      where: 'id = ?',
+      whereArgs: [rowId],
+    );
+    notifyLocalMutation();
+  }
+
+  Future<void> retryAllQuarantined() async {
+    final db = await DatabaseHelper.instance.database;
+    await db.update(
+      'sync_queue',
+      {'status': 'pending', 'attempts': 0, 'last_error': null},
+      where: "status = 'quarantined'",
+    );
+    notifyLocalMutation();
+  }
+
+  Future<void> deleteQuarantinedItem(int rowId) async {
+    final db = await DatabaseHelper.instance.database;
+    await db.delete('sync_queue', where: 'id = ?', whereArgs: [rowId]);
+    if (!_queueChangedController.isClosed) {
+      _queueChangedController.add(null);
+    }
+  }
 }
