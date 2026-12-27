@@ -101,7 +101,7 @@ def list_products_paginated_for_context(
     else:
         filtered = filtered.order_by(Product.name.asc())
 
-    total = int(filtered.with_entities(func.count(Product.sync_id)).scalar() or 0)
+    total = int(filtered.order_by(None).with_entities(func.count(Product.sync_id)).scalar() or 0)
     products = filtered.offset(compute_offset(page, limit)).limit(limit).all()
     items = enrich_products_for_context(db, boutique_id, magasin_id, products)
     return build_paginated_response(
